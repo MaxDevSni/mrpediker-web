@@ -247,7 +247,7 @@ footer .copy{color:#cfc6b6}
 .brand{background:var(--surface);padding:7px}
 .brand>.brand-in{border:1px solid var(--brass);outline:1px solid var(--brass);outline-offset:-6px;padding:22px;height:100%;display:grid;gap:20px;align-content:start}
 .brand-img{position:relative;width:150px;height:150px;border-radius:50%;background:var(--paper);overflow:hidden;box-shadow:0 0 0 1px var(--brass),0 0 0 6px var(--surface),0 0 0 7px var(--hair)}
-.brand-img img{width:100%;height:100%;object-fit:contain;padding:16px;mix-blend-mode:multiply;filter:grayscale(1) sepia(.6) contrast(1.35) brightness(.92)}
+.brand-img img{width:100%;height:100%;object-fit:contain;padding:16px;mix-blend-mode:multiply}
 .brand .num{font:italic 22px/1 var(--serif);color:var(--brass)}
 .brand h3{margin:6px 0 4px;font:600 24px/1.15 var(--display);letter-spacing:.06em;text-transform:uppercase}
 .brand .by{margin:0 0 14px;font:italic 17px/1.2 var(--serif);color:var(--brass)}
