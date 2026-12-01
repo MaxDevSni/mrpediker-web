@@ -153,7 +153,11 @@
     for (var t = start; t + dur <= end; t += 15) cand[t] = 1;
     /* hned po předchozím klientovi + přestávce, ať nepropadá čas mimo čtvrthodiny */
     busy.forEach(function (b) { var n = m2(b.time) + b.dur + buf; if (n >= start && n + dur <= end) cand[n] = 1; });
+    /* pauza během dne: hned po ní lze začít */
+    var bf = sh.b_from && sh.b_to ? m2(sh.b_from) : null, bt = bf != null ? m2(sh.b_to) : null;
+    if (bf != null && bt + dur <= end) cand[bt] = 1;
     Object.keys(cand).map(Number).sort(function (x, y) { return x - y; }).forEach(function (t) {
+      if (bf != null && t < bt && bf < t + dur) return;
       var clash = busy.some(function (b) { var s = m2(b.time); return t < s + b.dur + buf && s < t + dur + buf; });
       if (!clash) out.push(hm2(t));
     });
@@ -186,10 +190,10 @@
   function addD(n) { var d = new Date(today); d.setDate(today.getDate() + n); return d; }
   function loadAvail() {
     var from = isoD(addD(1)), to = isoD(addD(DAYS_AHEAD));
-    return Promise.all([MPDB.rpc('public_shifts', { d_from: from, d_to: to }, true).then(function (rows) { return rows.map(function (x) { return { date: x.shift_date, is_on: x.is_on, t_from: x.t_from, t_to: x.t_to }; }); })
+    return Promise.all([MPDB.rpc('public_shifts', { d_from: from, d_to: to }, true).then(function (rows) { return rows.map(function (x) { return { date: x.shift_date, is_on: x.is_on, t_from: x.t_from, t_to: x.t_to, b_from: x.b_from, b_to: x.b_to }; }); })
         .catch(function () { return MPDB.selectPublic('shifts', 'select=*&date=gte.' + from + '&date=lte.' + to); }), MPDB.rpc('busy_slots', { d_from: from, d_to: to }, true), MPDB.rpc('public_settings', {}, true).catch(function () { return null; })])
       .then(function (r) {
-        var shifts = {}; r[0].forEach(function (x) { shifts[x.date] = { is_on: x.is_on, t_from: x.t_from.slice(0, 5), t_to: x.t_to.slice(0, 5) }; });
+        var shifts = {}; r[0].forEach(function (x) { shifts[x.date] = { is_on: x.is_on, t_from: x.t_from.slice(0, 5), t_to: x.t_to.slice(0, 5), b_from: x.b_from ? String(x.b_from).slice(0, 5) : null, b_to: x.b_to ? String(x.b_to).slice(0, 5) : null }; });
         if (!Object.keys(shifts).some(function (k) { return shifts[k].is_on; })) { // směny nevyplněné → klasická žádost přes SMS
           avail = null; form.classList.remove('online'); $('#bk-online').hidden = true; $('#bk-offline').hidden = false; drawTimes(); return;
         }

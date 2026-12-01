@@ -33,6 +33,9 @@ create table if not exists public.shifts (
   t_from time not null default '08:00',
   t_to time not null default '19:00'
 );
+-- Pauza během dne (nepovinná): např. 12:00–13:00
+alter table public.shifts add column if not exists b_from time;
+alter table public.shifts add column if not exists b_to time;
 
 create table if not exists public.invoices (
   id uuid primary key default gen_random_uuid(),
@@ -109,6 +112,9 @@ begin
   if not found or not s.is_on or p_time < s.t_from or (p_time + make_interval(mins => p_dur)) > s.t_to then
     raise exception 'V tento čas se neordinuje';
   end if;
+  if s.b_from is not null and s.b_to is not null and p_time < s.b_to and s.b_from < p_time + make_interval(mins => p_dur) then
+    raise exception 'V tento čas se neordinuje';
+  end if;
   if exists (select 1 from public.appointments a
              where a.date = p_date and a.status not in ('zruseno','neprisel')
                and p_time < a.time + make_interval(mins => a.dur + buf)
@@ -129,9 +135,9 @@ end $$;
 -- Směny pro web (jen data a časy, bez osobních údajů).
 drop function if exists public.public_shifts(date, date);
 create or replace function public.public_shifts(d_from date, d_to date)
-returns table (shift_date date, is_on boolean, t_from time, t_to time)
+returns table (shift_date date, is_on boolean, t_from time, t_to time, b_from time, b_to time)
 language sql security definer set search_path = public as $$
-  select s.date, s.is_on, s.t_from, s.t_to from public.shifts s where s.date between d_from and d_to order by s.date;
+  select s.date, s.is_on, s.t_from, s.t_to, s.b_from, s.b_to from public.shifts s where s.date between d_from and d_to order by s.date;
 $$;
 revoke all on function public.public_shifts from public;
 grant execute on function public.public_shifts to anon, authenticated;

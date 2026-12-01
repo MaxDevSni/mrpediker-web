@@ -23,7 +23,7 @@
     db.settings = Object.assign({
       name: 'Miroslav Hořčica', brand: 'Mr. Pediker – Pedikúra by Míra', ico: '05860334', addr: 'Pospíšilova 311/10, 500 03 Hradec Králové',
       email: 'mrpediker@seznam.cz', tel: '737 307 321', bank: '', prefix: 'MP', nextNo: 1, dueDays: 14,
-      defFrom: '08:00', defTo: '19:00', workDays: [1, 2, 3, 4, 5], services: DEFAULT_SERVICES, pwHash: '', user: 'admin', buffer: 15
+      defFrom: '08:00', defTo: '19:00', defBFrom: '', defBTo: '', workDays: [1, 2, 3, 4, 5], services: DEFAULT_SERVICES, pwHash: '', user: 'admin', buffer: 15
     }, db.settings || {});
     migrate(db.settings);
   }
@@ -39,7 +39,7 @@
     var ch = false, t0 = today();
     for (var i = 0; i < 35; i++) {
       var ds = iso(addDays(t0, i));
-      if (!db.shifts[ds]) { db.shifts[ds] = { on: db.settings.workDays.indexOf(parse(ds).getDay()) > -1, from: db.settings.defFrom, to: db.settings.defTo }; ch = true; }
+      if (!db.shifts[ds]) { db.shifts[ds] = defShift(ds); ch = true; }
     }
     return ch;
   }
@@ -52,7 +52,7 @@
     var r = {};
     r.clients = d.clients.map(function (c) { return { id: c.id, name: c.name, tel: c.tel || null, email: c.email || null, addr: c.addr || null, note: c.note || null, created_at: c.created ? c.created + 'T12:00:00Z' : new Date().toISOString() }; });
     r.appointments = d.appts.map(function (a) { return { id: a.id, client_id: a.clientId || null, service: a.service, price: +a.price || 0, date: a.date, time: a.time, dur: +a.dur || 60, status: a.status, note: a.note || null, source: a.source || 'admin' }; });
-    r.shifts = Object.keys(d.shifts).map(function (k) { var x = d.shifts[k]; return { date: k, is_on: !!x.on, t_from: x.from, t_to: x.to }; });
+    r.shifts = Object.keys(d.shifts).map(function (k) { var x = d.shifts[k]; return { date: k, is_on: !!x.on, t_from: x.from, t_to: x.to, b_from: x.bFrom || null, b_to: x.bTo || null }; });
     r.invoices = d.invoices.map(function (i) { return { id: i.id, no: i.no, date: i.date, due: i.due, client_id: i.clientId || null, client_addr: i.clientAddr || null, items: i.items, pay: i.pay, appt_ids: i.apptIds || [] }; });
     var st = Object.assign({}, d.settings); delete st.pwHash; delete st.user;
     r.settings = [{ id: 1, data: st }];
@@ -91,7 +91,7 @@
       var pw = db.settings.pwHash, us = db.settings.user;
       db.clients = res[0].map(function (c) { return { id: c.id, name: c.name, tel: c.tel || '', email: c.email || '', addr: c.addr || '', note: c.note || '', created: (c.created_at || '').slice(0, 10) }; });
       db.appts = res[1].map(function (a) { return { id: a.id, clientId: a.client_id, service: a.service, price: a.price, date: a.date, time: t5(a.time), dur: a.dur, status: a.status, note: a.note || '', source: a.source }; });
-      db.shifts = {}; res[2].forEach(function (x) { db.shifts[x.date] = { on: x.is_on, from: t5(x.t_from), to: t5(x.t_to) }; });
+      db.shifts = {}; res[2].forEach(function (x) { db.shifts[x.date] = { on: x.is_on, from: t5(x.t_from), to: t5(x.t_to), bFrom: x.b_from ? t5(x.b_from) : '', bTo: x.b_to ? t5(x.b_to) : '' }; });
       db.invoices = res[3].map(function (i) { return { id: i.id, no: i.no, date: i.date, due: i.due, clientId: i.client_id, clientAddr: i.client_addr || '', items: i.items || [], pay: i.pay, apptIds: i.appt_ids || [] }; });
       var remote = (res[4][0] && res[4][0].data) || {};
       var firstRun = !Object.keys(remote).length;
@@ -131,12 +131,14 @@
     if (window.crypto && crypto.subtle) return crypto.subtle.digest('SHA-256', new TextEncoder().encode('mp-salt:' + s)).then(function (b) { return Array.from(new Uint8Array(b)).map(function (x) { return x.toString(16).padStart(2, '0'); }).join(''); });
     return Promise.resolve('plain:' + s);
   }
+  function defShift(ds) { var st = db.settings; return { on: st.workDays.indexOf(parse(ds).getDay()) > -1, from: st.defFrom, to: st.defTo, bFrom: st.defBFrom || '', bTo: st.defBTo || '' }; }
+  function hasBrk(sh) { return !!(sh.bFrom && sh.bTo); }
+  function shMins(sh) { return mins(sh.to) - mins(sh.from) - (hasBrk(sh) ? mins(sh.bTo) - mins(sh.bFrom) : 0); }
+  function shLabel(sh) { return hasBrk(sh) ? sh.from + '–' + sh.bFrom + ' a ' + sh.bTo + '–' + sh.to : sh.from + '–' + sh.to; }
   function shiftOf(ds) {
     var s = db.shifts[ds];
     if (s) return s;
-    var d = parse(ds);
-    var on = db.settings.workDays.indexOf(d.getDay()) > -1;
-    return { on: on, from: db.settings.defFrom, to: db.settings.defTo, auto: true };
+    var x = defShift(ds); x.auto = true; return x;
   }
   function apptsOn(ds) { return db.appts.filter(function (a) { return a.date === ds; }).sort(function (a, b) { return a.time.localeCompare(b.time); }); }
   function active(a) { return a.status !== 'zruseno' && a.status !== 'neprisel'; }
@@ -152,7 +154,8 @@
     var sh = shiftOf(a.date);
     if (!sh.on) return 'V tento den nepracuješ (volno).';
     var s = mins(a.time), e = s + (+a.dur || 60);
-    if (s < mins(sh.from) || e > mins(sh.to)) return 'Termín je mimo směnu ' + sh.from + '–' + sh.to + '.';
+    if (s < mins(sh.from) || e > mins(sh.to)) return 'Termín je mimo směnu ' + shLabel(sh) + '.';
+    if (hasBrk(sh) && s < mins(sh.bTo) && mins(sh.bFrom) < e) return 'Termín je mimo směnu ' + shLabel(sh) + '.';
     return '';
   }
 
@@ -227,7 +230,7 @@
       if (i >= 35 && d.getMonth() !== mo) break;
       cells += '<button type="button" class="d' + (sh.on ? '' : ' off') + (d.getMonth() !== mo ? ' other' : '') + (ds === iso(today()) ? ' today' : '') + '" data-act="day" data-v="' + ds + '" aria-pressed="' + (ds === ui.day) + '" aria-label="' + fmtDL(ds) + ', ' + list.length + ' termínů">' +
         d.getDate() + '<span class="dots">' + list.slice(0, 6).map(function () { return '<i class="dot"></i>'; }).join('') + '</span>' +
-        (sh.on ? '<span class="sh">' + sh.from.replace(':00', '') + '–' + sh.to.replace(':00', '') + '</span>' : '<span class="sh">volno</span>') + '</button>';
+        (sh.on ? '<span class="sh">' + sh.from.replace(':00', '') + '–' + sh.to.replace(':00', '') + (hasBrk(sh) ? '<b class="pz" title="pauza">‖</b>' : '') + '</span>' : '<span class="sh">volno</span>') + '</button>';
     }
     var day = ui.day, sh = shiftOf(day), list = apptsOn(day);
     var pending = db.appts.filter(function (a) { return a.status === 'ceka'; }).length;
@@ -236,7 +239,7 @@
       '<div class="cal">' + ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'].map(function (x) { return '<span class="dn">' + x + '</span>'; }).join('') + cells + '</div>' +
       '<div class="legend"><span><i style="background:var(--sf)"></i>Pracovní den</span><span><i style="background:#1b1713;border:1px solid var(--hair)"></i>Volno</span><span><i class="dot" style="border-radius:50%;background:var(--br)"></i>Termín</span></div>' +
       (pending ? '<div class="warn" style="margin-top:14px">' + pending + '× čeká na potvrzení – <button class="btn sm g" data-act="pending">Zobrazit</button></div>' : '') +
-      '<div class="day-head"><h3>' + fmtDL(day) + '<br><span class="small muted" style="text-transform:none;letter-spacing:0;font-family:var(--s)">' + (sh.on ? 'Směna ' + sh.from + '–' + sh.to : 'Volno') + '</span></h3>' +
+      '<div class="day-head"><h3>' + fmtDL(day) + '<br><span class="small muted" style="text-transform:none;letter-spacing:0;font-family:var(--s)">' + (sh.on ? 'Směna ' + shLabel(sh) : 'Volno') + '</span></h3>' +
       '<div class="row"><button class="btn sm g" data-act="today">Dnes</button><button class="btn sm" data-act="editShift" data-v="' + day + '">Směna</button></div></div>' +
       (list.length ? list.map(apptRow).join('') : '<div class="empty">Žádné termíny. ' + (sh.on ? 'Klepni na <b>+</b> a přidej termín.' : '') + '</div>') +
       '<div class="row" style="margin-top:14px"><button class="btn g block" data-act="importSms">Vložit rezervaci ze SMS / e-mailu</button></div>';
@@ -357,25 +360,45 @@
       var d = addDays(start, i), ds = iso(d), sh = shiftOf(ds), n = apptsOn(ds).filter(active).length;
       var wk = Math.floor((d - addDays(start, -((start.getDay() + 6) % 7))) / 6048e5);
       if (wk !== lastWeek) { out += '<div class="week-sep">Týden od ' + fmtD(iso(addDays(d, -((d.getDay() + 6) % 7)))) + '</div>'; lastWeek = wk; }
-      if (sh.on) { days++; hours += (mins(sh.to) - mins(sh.from)) / 60; }
+      if (sh.on) { days++; hours += shMins(sh) / 60; }
       out += '<div class="shift' + (sh.on ? '' : ' off') + '"><span class="dt">' + d.getDate() + '. ' + (d.getMonth() + 1) + '.<small>' + DN[d.getDay()] + (n ? ' · ' + n + '×' : '') + '</small></span>' +
-        '<span class="tm">' + (sh.on ? '<input type="time" step="900" value="' + sh.from + '" data-shift="' + ds + '" data-k="from" aria-label="Začátek ' + ds + '"><span class="muted">–</span><input type="time" step="900" value="' + sh.to + '" data-shift="' + ds + '" data-k="to" aria-label="Konec ' + ds + '">' : '<span class="muted small">Volno' + (n ? ' – pozor, ' + n + ' termín(y)!' : '') + '</span>') + '</span>' +
-        '<label class="switch" aria-label="Pracuji ' + ds + '"><input type="checkbox" data-shift="' + ds + '" data-k="on"' + (sh.on ? ' checked' : '') + '><span></span></label></div>';
+        '<span class="tm">' + (sh.on && hasBrk(sh) ? '<button type="button" class="splitlbl" data-act="editShift" data-v="' + ds + '">' + sh.from + '–' + sh.bFrom + '<br>' + sh.bTo + '–' + sh.to + '</button>' : sh.on ? '<input type="time" step="900" value="' + sh.from + '" data-shift="' + ds + '" data-k="from" aria-label="Začátek ' + ds + '"><span class="muted">–</span><input type="time" step="900" value="' + sh.to + '" data-shift="' + ds + '" data-k="to" aria-label="Konec ' + ds + '">' : '<span class="muted small">Volno' + (n ? ' – pozor, ' + n + ' termín(y)!' : '') + '</span>') + '</span>' +
+        '<label class="switch" aria-label="Pracuji ' + ds + '"><input type="checkbox" data-shift="' + ds + '" data-k="on"' + (sh.on ? ' checked' : '') + '><span></span></label>' +
+        (sh.on && !hasBrk(sh) ? '<button type="button" class="pzbtn" data-act="editShift" data-v="' + ds + '">+ Rozdělit den (dopoledne a odpoledne)</button>' : '') + '</div>';
     }
     return '<div class="card"><div class="row"><div class="grow"><b>Plán na 5 týdnů dopředu</b><div class="small muted">Od ' + fmtDL(ui.shiftFrom) + ' · ' + days + ' pracovních dní · ' + Math.round(hours) + ' h</div></div></div>' +
       '<div class="row" style="margin-top:12px"><button class="btn sm g" data-act="shiftNav" data-v="-7">' + I.l + ' Týden</button><button class="btn sm g" data-act="shiftNav" data-v="0">Dnes</button><button class="btn sm g" data-act="shiftNav" data-v="7">Týden ' + I.r + '</button></div></div>' +
       '<div class="h2">Rychlé nastavení</div>' +
       '<div class="card"><p class="small muted" style="margin:0 0 10px">Vyplní celý zobrazený měsíc podle vzoru. Ručně upravené dny se přepíšou.</p>' +
       '<div class="chips" id="wd">' + [1, 2, 3, 4, 5, 6, 0].map(function (x) { return '<button type="button" class="chip" data-act="wd" data-v="' + x + '" aria-pressed="' + (db.settings.workDays.indexOf(x) > -1) + '">' + DN[x] + '</button>'; }).join('') + '</div>' +
-      '<div class="two" style="margin-top:10px"><div class="field"><label for="tf">Od</label><input id="tf" type="time" step="900" value="' + db.settings.defFrom + '"></div><div class="field"><label for="tt">Do</label><input id="tt" type="time" step="900" value="' + db.settings.defTo + '"></div></div>' +
+      '<div style="margin-top:10px">' + splitFields('q', { from: db.settings.defFrom, to: db.settings.defTo, bFrom: db.settings.defBFrom || '', bTo: db.settings.defBTo || '' }) + '</div>' +
       '<div class="actions two"><button class="btn p block" data-act="fillMonth">Vyplnit 5 týdnů</button><button class="btn block" data-act="copyWeek">Kopírovat 1. týden dál</button></div></div>' +
       '<div class="h2">Dny</div>' + out;
+  }
+  function tIn(id, label, val) { return '<div class="field"><label for="' + id + '">' + label + '</label><input id="' + id + '" type="time" step="900" value="' + (val || '') + '"></div>'; }
+  function splitFields(px, sh) {
+    var sp = hasBrk(sh);
+    return '<div class="row" style="justify-content:space-between;margin-bottom:10px"><div><b>Dvě části dne</b><div class="small muted">Např. 9–11 dopoledne a 18–20 odpoledne</div></div><label class="switch"><input type="checkbox" id="' + px + '-sp" data-split="' + px + '"' + (sp ? ' checked' : '') + '><span></span></label></div>' +
+      '<div id="' + px + '-one"' + (sp ? ' hidden' : '') + '><div class="two">' + tIn(px + '-f1', 'Od', sh.from) + tIn(px + '-t1', 'Do', sh.to) + '</div></div>' +
+      '<div id="' + px + '-two"' + (sp ? '' : ' hidden') + '><p class="small muted" style="margin:0 0 6px">Dopoledne</p><div class="two">' + tIn(px + '-f2', 'Od', sh.from) + tIn(px + '-bf', 'Do', sp ? sh.bFrom : '11:00') + '</div>' +
+      '<p class="small muted" style="margin:12px 0 6px">Odpoledne</p><div class="two">' + tIn(px + '-bt', 'Od', sp ? sh.bTo : '18:00') + tIn(px + '-t2', 'Do', sh.to) + '</div></div>';
+  }
+  function readSplit(px, def) {
+    var g = function (id) { return document.getElementById(px + '-' + id).value; };
+    if (document.getElementById(px + '-sp').checked) return { from: g('f2') || def.from, bFrom: g('bf'), bTo: g('bt'), to: g('t2') || def.to };
+    return { from: g('f1') || def.from, to: g('t1') || def.to, bFrom: '', bTo: '' };
+  }
+  function badShift(sh) {
+    if (!sh.on) return '';
+    if (mins(sh.to) <= mins(sh.from)) return 'Konec směny musí být po začátku';
+    if (sh.bFrom || sh.bTo) { if (!hasBrk(sh)) return 'Vyplň obě části dne'; if (!(mins(sh.from) < mins(sh.bFrom) && mins(sh.bFrom) < mins(sh.bTo) && mins(sh.bTo) < mins(sh.to))) return 'Časy musí jít po sobě: dopoledne od < do < odpoledne od < do'; }
+    return '';
   }
   function editShiftSheet(ds) {
     var sh = shiftOf(ds);
     openSheet('<h2>Směna ' + fmtD(ds) + '<button class="close" data-act="close" aria-label="Zavřít">×</button></h2>' +
       '<div class="row" style="justify-content:space-between;margin-bottom:12px"><b>Pracuji</b><label class="switch"><input type="checkbox" id="es-on"' + (sh.on ? ' checked' : '') + '><span></span></label></div>' +
-      '<div class="two"><div class="field"><label for="es-f">Od</label><input id="es-f" type="time" step="900" value="' + sh.from + '"></div><div class="field"><label for="es-t">Do</label><input id="es-t" type="time" step="900" value="' + sh.to + '"></div></div>' +
+      splitFields('es', sh) +
       '<div class="actions"><button class="btn p block" data-act="saveShift" data-v="' + ds + '">Uložit</button></div>');
   }
 
@@ -456,7 +479,7 @@
     var costs = fixed + variable;
     // odpracované hodiny: ručně, jinak ze směn (do dneška)
     var shiftH = 0, y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1, last = new Date(y, m + 1, 0).getDate();
-    for (var d = 1; d <= last; d++) { var ds = ym + '-' + pad(d); if (ds > iso(today())) break; var sh = shiftOf(ds); if (sh.on && !sh.auto) shiftH += (mins(sh.to) - mins(sh.from)) / 60; }
+    for (var d = 1; d <= last; d++) { var ds = ym + '-' + pad(d); if (ds > iso(today())) break; var sh = shiftOf(ds); if (sh.on && !sh.auto) shiftH += shMins(sh) / 60; }
     var clientH = done.reduce(function (s, a) { return s + (+a.dur || 60); }, 0) / 60;
     var hours = mo.hours != null && mo.hours !== '' ? +mo.hours : (shiftH || clientH);
     var profit = revenue - costs;
@@ -668,16 +691,21 @@
       case 'rmVar': monthOf(ui.finMonth).items.splice(+v, 1); save(); render(); break;
       case 'doImport': doImport(); break;
       case 'editShift': editShiftSheet(v); break;
-      case 'saveShift': db.shifts[v] = { on: document.getElementById('es-on').checked, from: document.getElementById('es-f').value || db.settings.defFrom, to: document.getElementById('es-t').value || db.settings.defTo }; save(); closeSheet(); render(); toast('Směna uložena'); break;
+      case 'saveShift':
+        var nsh = readSplit('es', { from: db.settings.defFrom, to: db.settings.defTo }); nsh.on = document.getElementById('es-on').checked;
+        if (badShift(nsh)) { toast(badShift(nsh)); break; }
+        db.shifts[v] = nsh; save(); closeSheet(); render(); toast('Směna uložena'); break;
       case 'shiftNav': ui.shiftFrom = +v === 0 ? iso(today()) : iso(addDays(parse(ui.shiftFrom), +v)); render(); break;
       case 'wd': i = +v; var w = db.settings.workDays, k = w.indexOf(i); if (k > -1) w.splice(k, 1); else w.push(i); save(); b.setAttribute('aria-pressed', k === -1); break;
       case 'fillMonth':
-        db.settings.defFrom = document.getElementById('tf').value || '08:00'; db.settings.defTo = document.getElementById('tt').value || '19:00';
-        for (i = 0; i < 35; i++) { var ds = iso(addDays(parse(ui.shiftFrom), i)); db.shifts[ds] = { on: db.settings.workDays.indexOf(parse(ds).getDay()) > -1, from: db.settings.defFrom, to: db.settings.defTo }; }
+        var tpl = readSplit('q', { from: '08:00', to: '19:00' }); tpl.on = true;
+        if (badShift(tpl)) { toast(badShift(tpl)); break; }
+        db.settings.defFrom = tpl.from; db.settings.defTo = tpl.to; db.settings.defBFrom = tpl.bFrom; db.settings.defBTo = tpl.bTo;
+        for (i = 0; i < 35; i++) { var ds = iso(addDays(parse(ui.shiftFrom), i)); db.shifts[ds] = defShift(ds); }
         save(); render(); toast('Směny na 5 týdnů vyplněny'); break;
       case 'copyWeek':
         var st = parse(ui.shiftFrom);
-        for (i = 7; i < 35; i++) { var src = shiftOf(iso(addDays(st, i % 7))); db.shifts[iso(addDays(st, i))] = { on: src.on, from: src.from, to: src.to }; }
+        for (i = 7; i < 35; i++) { var src = shiftOf(iso(addDays(st, i % 7))); db.shifts[iso(addDays(st, i))] = { on: src.on, from: src.from, to: src.to, bFrom: src.bFrom || '', bTo: src.bTo || '' }; }
         save(); render(); toast('První týden zkopírován na další 4'); break;
       case 'client': ui.clientId = v; render(); window.scrollTo(0, 0); break;
       case 'back': ui.clientId = null; render(); break;
@@ -714,7 +742,7 @@
     var sh = shiftOf(ds), t = mins(sh.from), end = mins(sh.to);
     var list = apptsOn(ds).filter(active);
     var d0 = (db.settings.services[0] && db.settings.services[0].dur) || 80;
-    for (; t + d0 <= end; t += 15) { var x = { id: '_', date: ds, time: hm(t), dur: d0 }; if (!conflicts(x).length) return hm(t); }
+    for (; t + d0 <= end; t += 15) { var x = { id: '_', date: ds, time: hm(t), dur: d0 }; if (!conflicts(x).length && !outOfShift(x)) return hm(t); }
     return sh.from;
   }
   document.addEventListener('change', function (e) {
@@ -728,10 +756,14 @@
       if (el.dataset.var != null) { var y = mo.items[+el.dataset.var]; if (y) y[el.dataset.f] = el.dataset.f === 'amount' ? (+el.value || 0) : el.value; }
       save(); var sc = window.scrollY; render(); window.scrollTo(0, sc); return;
     }
+    if (el.dataset && el.dataset.split) {
+      var px = el.dataset.split;
+      document.getElementById(px + '-one').hidden = el.checked; document.getElementById(px + '-two').hidden = !el.checked; return;
+    }
     if (el.dataset && el.dataset.shift) {
       var ds = el.dataset.shift, sh = Object.assign({}, shiftOf(ds)); delete sh.auto;
       if (el.dataset.k === 'on') sh.on = el.checked; else sh[el.dataset.k] = el.value;
-      if (sh.on && mins(sh.to) <= mins(sh.from)) { toast('Konec směny musí být po začátku'); render(); return; }
+      if (badShift(sh)) { toast(badShift(sh)); render(); return; }
       db.shifts[ds] = sh; save();
       if (el.dataset.k === 'on') render();
     }
