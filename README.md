@@ -29,3 +29,9 @@ Pak se admin přihlašuje e-mailem, data jsou společná pro všechna zařízen�
 - `supabase/oznameni.sql` – tabulka zařízení `push_subs`, trigger na novou rezervaci z webu, ranní přehled přes `pg_cron` (každých 10 min).
   Adresa funkce a tajný klíč jsou v tabulce `private.cfg` (nejsou v repozitáři).
 - Veřejný klíč VAPID je v `config.js` (`vapidPublic`).
+
+## Google Kalendář (termíny → kalendář Míry)
+- `supabase/functions/gcal/index.ts` – Edge Function „gcal“ (servisní účet Google, secret `GCAL_SA`).
+- `supabase/gcal.sql` – triggery na `appointments` a `clients`, `gcal_resync()`, `gcal_status()`; v `private.cfg` klíče `gcal_url`, `gcal_id`.
+- Servisní účet: `mrpediker-kalendar@mr-pediker-kalendar.iam.gserviceaccount.com` (projekt Google Cloud „Mr Pediker kalendar“).
+  Míra musí v Google Kalendáři nasdílet svůj kalendář tomuto e-mailu s právem „Provádět změny událostí“.

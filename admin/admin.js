@@ -612,7 +612,7 @@
   /* ---------- Nastavení ---------- */
   function setView() {
     var s = db.settings;
-    return '<div class="h2">Aplikace</div>' + installCard(true) + notifCard() + '<div class="h2">Údaje na fakturu</div><div class="card"><form id="sf">' +
+    return '<div class="h2">Aplikace</div>' + installCard(true) + notifCard() + gcalCard() + '<div class="h2">Údaje na fakturu</div><div class="card"><form id="sf">' +
       '<div class="field"><label for="s-n">Jméno</label><input id="s-n" value="' + esc(s.name) + '"></div>' +
       '<div class="two"><div class="field"><label for="s-i">IČO</label><input id="s-i" inputmode="numeric" value="' + esc(s.ico) + '"></div><div class="field"><label for="s-t">Telefon</label><input id="s-t" value="' + esc(s.tel) + '"></div></div>' +
       '<div class="field"><label for="s-a">Adresa</label><input id="s-a" value="' + esc(s.addr) + '"></div>' +
@@ -751,6 +751,18 @@
       soundRow() +
       '<div class="actions two"><button class="btn block" data-act="nTest">Poslat zkušební</button><button class="btn g block" data-act="nOff">Vypnout tady</button></div></div>';
   }
+  var gcal = null;
+  function gcalLoad() { if (!CLOUD || !MPDB.loggedIn()) return; MPDB.rpc('gcal_status', {}).then(function (r) { gcal = r || {}; if (ui.tab === 'set') render(); }).catch(function () { gcal = { err: true }; }); }
+  function gcalCard() {
+    if (!CLOUD) return '';
+    if (!gcal) { gcalLoad(); gcal = { loading: true }; }
+    var head = '<div class="h2">Google Kalendář</div><div class="card">';
+    if (gcal.loading) return head + '<p class="small muted" style="margin:0">Načítám…</p></div>';
+    if (!gcal.ready) return head + '<p class="small muted" style="margin:0">Propojení s Google Kalendářem zatím není nastavené.</p></div>';
+    return head + '<p class="small" style="margin:0 0 6px;color:var(--br)">● Propojeno s ' + esc(gcal.calendar) + '</p>' +
+      '<p class="small muted" style="margin:0 0 12px">Každý nový, přesunutý nebo zrušený termín se do pár vteřin propíše do Google Kalendáře. ⏳ žlutě = čeká na potvrzení, 💈 oranžově = potvrzeno, šedě = hotovo. Zrušené termíny z kalendáře zmizí.</p>' +
+      '<button class="btn block" data-act="gcalSync">Znovu poslat všechny termíny do kalendáře</button></div>';
+  }
   function soundRow() { return '<div class="row nrow"><div class="grow"><b>Zvuk v aplikaci</b><div class="small muted">Cinknutí, když přijde rezervace a máš admin otevřený</div></div><label class="switch"><input type="checkbox" id="n-s"' + (nloc.sound ? ' checked' : '') + '><span></span></label></div>'; }
 
   /* ---------- Přidat na plochu ---------- */
@@ -803,6 +815,7 @@
       case 'nOn': nEnable(); break;
       case 'nOff': nDisable(); break;
       case 'nTest': nTest(); break;
+      case 'gcalSync': MPDB.rpc('gcal_resync', {}).then(function (n) { toast(n ? 'Odesláno ' + n + ' termínů do kalendáře' : 'Žádné termíny k odeslání'); }).catch(function () { toast('Synchronizace se nepodařila'); }); break;
       case 'hideDay': nloc.dayHidden = iso(today()); nsave(); render(); break;
       case 'retrySync': cloudSync(); break;
       case 'install': if (installEvt) { installEvt.prompt(); installEvt.userChoice.then(function () { installEvt = null; render(); }); } else installHelp(); break;
