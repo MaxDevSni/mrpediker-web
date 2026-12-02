@@ -722,7 +722,7 @@
     return new Promise(function (res, rej) {
       var f = document.createElement('iframe');
       f.style.cssText = 'position:fixed;left:-9999px;top:0;width:900px;height:700px;border:0;opacity:0';
-      f.src = 'poukaz.html?v=3#' + encodeURIComponent(JSON.stringify(vcData(x)));
+      f.src = 'poukaz.html?v=4#' + encodeURIComponent(JSON.stringify(vcData(x)));
       f.onload = function () {
         setTimeout(function () {
           try { f.contentWindow.makePdf().then(function (b) { f.remove(); res(b); }, function (e) { f.remove(); rej(e); }); } catch (e) { f.remove(); rej(e); }
