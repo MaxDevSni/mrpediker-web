@@ -673,6 +673,7 @@
       '<dl class="vcdl">' + rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('') + '</dl>' +
       '<div class="field"><label for="vc-note">Poznámka (jen pro tebe)</label><input id="vc-note" value="' + esc(x.note || '') + '" placeholder="Např. zaplaceno převodem 3. 12."></div>' +
       '<div class="actions">' + next.map(function (n) { return '<button class="btn p block" data-act="vcSet" data-v="' + x.id + '|' + n[0] + '">' + n[1] + '</button>'; }).join('') +
+      (x.status === 'zaplaceno' || x.status === 'predano' ? '<button class="btn p block" data-act="vcSendAsk" data-v="' + x.id + '">✉ Odeslat poukaz' + (x.buyer_email ? ' na ' + esc(x.buyer_email) : '') + '</button>' : '') +
       '<button class="btn block" data-act="vcPrint" data-v="' + x.id + '">Poukaz – tisk / uložit PDF</button>' +
       (x.buyer_email ? '<a class="btn block" href="' + vcMail(x) + '">E-mail kupujícímu</a>' : '') +
       '<a class="btn g block" href="tel:' + esc(x.buyer_tel.replace(/\s/g, '')) + '">Zavolat ' + esc(x.buyer_name.split(' ')[0]) + '</a>' +
@@ -690,7 +691,7 @@
     var patch = { status: status, note: (document.getElementById('vc-note') || {}).value || x.note || null };
     if (status === 'zaplaceno') patch.paid_at = new Date().toISOString();
     if (status === 'uplatneno') patch.used_at = new Date().toISOString();
-    MPDB.update('vouchers', 'id=eq.' + id, patch).then(function () { Object.assign(x, patch); closeSheet(); render(); toast(status === 'zaplaceno' ? 'Zaplaceno – teď poukaz předej 🎁' : status === 'uplatneno' ? 'Poukaz uplatněn' : 'Uloženo'); })
+    MPDB.update('vouchers', 'id=eq.' + id, patch).then(function () { Object.assign(x, patch); closeSheet(); render(); toast(status === 'zaplaceno' ? 'Zaplaceno – teď poukaz předej 🎁' : status === 'uplatneno' ? 'Poukaz uplatněn' : status === 'predano' ? 'Poukaz odeslán a označen jako předaný ✉' : 'Uloženo'); })
       .catch(function () { toast('Nepodařilo se uložit'); });
   }
   function vcAdd() {
@@ -708,6 +709,63 @@
     MPDB.rpc('order_voucher', args).then(function (code) {
       return MPDB.update('vouchers', 'code=eq.' + code, { status: 'zaplaceno', paid_at: new Date().toISOString() }).then(function () { closeSheet(); vc.list = null; vcLoad(); toast('Poukaz ' + code + ' vytvořen'); });
     }).catch(function (e) { toast(e.message || 'Nepodařilo se'); });
+  }
+  function vcData(x) { return { code: x.code, kind: x.kind, value: x.value, service: x.service, recipient: x.recipient, message: x.message, valid: x.valid_until ? fmtCZ(x.valid_until) : '', tel: db.settings.tel }; }
+  function vcSendAsk(id) {
+    var x = vcGet(id); if (!x) return;
+    openSheet('<h2>Odeslat poukaz?<button class="close" data-act="close" aria-label="Zavřít">×</button></h2>' +
+      '<p style="margin-top:0">Opravdu chceš poslat poukaz <b>' + esc(x.code) + '</b> (' + esc(vcWhat(x)) + ')' + (x.buyer_email ? ' na <b>' + esc(x.buyer_email) + '</b>' : '') + '?</p>' +
+      '<p class="small muted">Vytvořím PDF poukazu a otevřu sdílení – vyber <b>Mail</b>. Text e-mailu i poukaz v příloze budou připravené' + (x.buyer_email ? ', adresu zkopíruju, stačí ji vložit do „Komu“' : '') + '. Po odeslání poukaz označím jako odeslaný.</p>' +
+      '<div class="actions"><button class="btn p block" data-act="vcSend" data-v="' + x.id + '">Ano, odeslat poukaz</button><button class="btn g block" data-act="vcOpen" data-v="' + x.id + '">Zpět</button></div>');
+  }
+  function vcPdf(x) {
+    return new Promise(function (res, rej) {
+      var f = document.createElement('iframe');
+      f.style.cssText = 'position:fixed;left:-9999px;top:0;width:900px;height:700px;border:0;opacity:0';
+      f.src = 'poukaz.html#' + encodeURIComponent(JSON.stringify(vcData(x)));
+      f.onload = function () {
+        setTimeout(function () {
+          try { f.contentWindow.makePdf().then(function (b) { f.remove(); res(b); }, function (e) { f.remove(); rej(e); }); } catch (e) { f.remove(); rej(e); }
+        }, 400);
+      };
+      document.body.appendChild(f);
+    });
+  }
+  var vcReady = null; // připravené PDF (sdílení musí proběhnout přímo po klepnutí)
+  function vcMailParts(x) {
+    var s = db.settings;
+    return { name: 'Darkovy-poukaz-' + x.code + '.pdf', subject: 'Dárkový poukaz ' + x.code + ' – Mr. Pediker',
+      body: 'Dobrý den,\n\nděkuji za objednávku. V příloze posílám dárkový poukaz ' + x.code + ' (' + vcWhat(x) + '), platný do ' + (x.valid_until ? fmtCZ(x.valid_until) : '') + '.\nTermín si obdarovaný rezervuje na mrpediker.cz nebo na tel. ' + s.tel + '.\n\nKrásné Vánoce!\nMiroslav Hořčica – Mr. Pediker' };
+  }
+  function vcSend(id) {
+    var x = vcGet(id); if (!x) return;
+    var btn = document.querySelector('[data-act=vcSend]'); if (btn) { btn.disabled = true; btn.textContent = 'Připravuji PDF poukazu…'; }
+    vcPdf(x).then(function (blob) {
+      var m = vcMailParts(x);
+      vcReady = { id: id, blob: blob, file: new File([blob], m.name, { type: 'application/pdf' }) };
+      var canShare = !!(navigator.canShare && navigator.canShare({ files: [vcReady.file] }));
+      openSheet('<h2>Poukaz je připravený<button class="close" data-act="close" aria-label="Zavřít">×</button></h2>' +
+        '<p style="margin-top:0">PDF poukazu <b>' + esc(x.code) + '</b> je vytvořené.' + (x.buyer_email ? ' Adresa <b>' + esc(x.buyer_email) + '</b> se zkopíruje – v Mailu ji vlož do „Komu“.' : '') + '</p>' +
+        '<div class="actions"><button class="btn p block" data-act="vcShare" data-v="' + id + '">' + (canShare ? '✉ Otevřít Mail s poukazem' : '✉ Stáhnout PDF a otevřít e-mail') + '</button>' +
+        '<button class="btn g block" data-act="vcOpen" data-v="' + id + '">Zpět</button></div>');
+    }).catch(function (e) { console.warn(e); vcSheet(id); toast('PDF se nepodařilo vytvořit – použij Tisk / uložit PDF'); });
+  }
+  function vcShare(id) {
+    var x = vcGet(id); if (!x || !vcReady || vcReady.id !== id) return;
+    var m = vcMailParts(x), f = vcReady.file, blob = vcReady.blob;
+    if (x.buyer_email && navigator.clipboard) navigator.clipboard.writeText(x.buyer_email).catch(function () {});
+    var after = function (sent) {
+      if (!sent) { toast('Odeslání zrušeno'); return; }
+      vcReady = null;
+      if (x.status === 'zaplaceno') vcSet(id, 'predano'); else { closeSheet(); toast('Poukaz odeslán ✉'); }
+    };
+    if (navigator.canShare && navigator.canShare({ files: [f] })) {
+      navigator.share({ files: [f], title: m.subject, text: m.body }).then(function () { after(true); }, function (e) { if (e && e.name === 'AbortError') after(false); else toast('Sdílení se nepovedlo – použij Tisk / uložit PDF'); });
+      return;
+    }
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = m.name; document.body.appendChild(a); a.click(); a.remove();
+    if (x.buyer_email) setTimeout(function () { location.href = 'mailto:' + encodeURIComponent(x.buyer_email) + '?subject=' + encodeURIComponent(m.subject) + '&body=' + encodeURIComponent(m.body + '\n\n(PDF poukazu přiložte – právě se stáhlo.)'); }, 300);
+    after(true);
   }
   function vcPrint(id) {
     var x = vcGet(id); if (!x) return;
@@ -926,6 +984,9 @@
       case 'vcOpen': vcSheet(v); break;
       case 'vcSet': vcSet(v.split('|')[0], v.split('|')[1]); break;
       case 'vcPrint': vcPrint(v); break;
+      case 'vcSendAsk': vcSendAsk(v); break;
+      case 'vcSend': vcSend(v); break;
+      case 'vcShare': vcShare(v); break;
       case 'vcAdd': vcAdd(); break;
       case 'vcCreate': vcCreate(); break;
       case 'nOn': nEnable(); break;

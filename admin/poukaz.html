@@ -6,7 +6,7 @@
 <title>Dárkový poukaz – Mr. Pediker</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Playfair+Display:ital,wght@0,700;1,400;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Playfair+Display:ital,wght@0,700;1,400;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 @page{size:210mm 148mm;margin:0}
 *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -67,7 +67,38 @@ h1{margin:1mm 0 0;font:700 27pt/1.12 Oswald,Anton,sans-serif;letter-spacing:.04e
   <div class="frame"></div>
   <div class="pole"></div>
 </div>
+<script src="vendor/html-to-image.js"></script>
 <script>
+/* PDF poukazu v prohlížeči: obrázek (JPEG) vložený do jednostránkového PDF A5 na šířku. */
+window.makePdf = function () {
+  var el = document.getElementById('v');
+  var wait = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+  var img = el.querySelector('img');
+  var imgReady = img && !img.complete ? new Promise(function (r) { img.onload = img.onerror = r; }) : Promise.resolve();
+  return Promise.all([wait, imgReady]).then(function () {
+    return htmlToImage.toJpeg(el, { pixelRatio: 3, quality: 0.92, backgroundColor: '#16130F', cacheBust: false });
+  }).then(function (url) {
+    return new Promise(function (res) { var im = new Image(); im.onload = function () { res([url, im.naturalWidth, im.naturalHeight]); }; im.src = url; });
+  }).then(function (r) {
+    var url = r[0], bin = atob(url.split(',')[1]), jpg = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) jpg[i] = bin.charCodeAt(i);
+    var W = r[1], H = r[2], pw = 595.28, ph = 419.53;
+    var enc = new TextEncoder(), parts = [], offs = [], len = 0;
+    function add(x) { var u = typeof x === 'string' ? enc.encode(x) : x; parts.push(u); len += u.length; }
+    function obj(n, body, stream) { offs[n] = len; add(n + ' 0 obj\n' + body); if (stream) { add('stream\n'); add(stream); add('\nendstream'); } add('\nendobj\n'); }
+    add('%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n');
+    var content = 'q ' + pw + ' 0 0 ' + ph + ' 0 0 cm /Im0 Do Q';
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+    obj(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw + ' ' + ph + '] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>');
+    obj(4, '<< /Length ' + content.length + ' >>\n', enc.encode(content));
+    obj(5, '<< /Type /XObject /Subtype /Image /Width ' + W + ' /Height ' + H + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpg.length + ' >>\n', jpg);
+    var xref = len, x = 'xref\n0 6\n0000000000 65535 f \n';
+    for (var k = 1; k <= 5; k++) x += String(offs[k]).padStart(10, '0') + ' 00000 n \n';
+    add(x + 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+    return new Blob(parts, { type: 'application/pdf' });
+  });
+};
 (function () {
   var d = {};
   try { d = JSON.parse(decodeURIComponent(location.hash.slice(1)) || '{}'); } catch (e) {}
