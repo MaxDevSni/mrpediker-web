@@ -35,3 +35,4 @@ Pak se admin přihlašuje e-mailem, data jsou společná pro všechna zařízen�
 - `supabase/gcal.sql` – triggery na `appointments` a `clients`, `gcal_resync()`, `gcal_status()`; v `private.cfg` klíče `gcal_url`, `gcal_id`.
 - Servisní účet: `mrpediker-kalendar@mr-pediker-kalendar.iam.gserviceaccount.com` (projekt Google Cloud „Mr Pediker kalendar“).
   Míra musí v Google Kalendáři nasdílet svůj kalendář tomuto e-mailu s právem „Provádět změny událostí“.
+- Obousměrně: `supabase/gcal-obousmerne.sql` – tabulka `gcal_busy` (Mírovy vlastní události), `busy_slots` a rezervace z webu je berou v úvahu, načítání každých 5 min (`pg_cron` → funkce „gcal“ v režimu `pull`).

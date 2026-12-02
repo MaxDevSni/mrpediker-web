@@ -210,3 +210,10 @@ input[type=time]::-webkit-date-and-time-value,input[type=date]::-webkit-date-and
 .newbook span{grid-column:1;font-size:14px;line-height:1.35}
 .newbook button{grid-column:2;grid-row:1/3;border:0;background:#16130F;color:var(--br);padding:10px 12px;border-radius:8px;font:600 12px/1 var(--s);letter-spacing:.06em;text-transform:uppercase}
 @media (min-width:700px){.newbook{left:auto;width:420px}}
+
+/* Události z Google Kalendáře */
+.gev{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:10px 12px;margin-bottom:6px;border:1px dashed var(--hair);border-radius:8px;background:repeating-linear-gradient(135deg,transparent 0 8px,rgba(255,255,255,.025) 8px 16px);color:var(--mut)}
+.gev .gt{font:600 14px/1.2 var(--s);color:var(--ink)}
+.gev .gn{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gev .gs{font-size:10px;letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--hair);border-radius:4px;padding:2px 5px}
+.cal .dot.g{background:var(--mut)}

@@ -93,6 +93,7 @@
       db.appts = res[1].map(function (a) { return { id: a.id, clientId: a.client_id, service: a.service, price: a.price, date: a.date, time: t5(a.time), dur: a.dur, status: a.status, note: a.note || '', source: a.source }; });
       db.shifts = {}; res[2].forEach(function (x) { db.shifts[x.date] = { on: x.is_on, from: t5(x.t_from), to: t5(x.t_to), bFrom: x.b_from ? t5(x.b_from) : '', bTo: x.b_to ? t5(x.b_to) : '' }; });
       db.invoices = res[3].map(function (i) { return { id: i.id, no: i.no, date: i.date, due: i.due, clientId: i.client_id, clientAddr: i.client_addr || '', items: i.items || [], pay: i.pay, apptIds: i.appt_ids || [] }; });
+      MPDB.select('gcal_busy', 'select=*').then(function (g) { db.gbusy = g || []; if ($sheet.hidden && ui.tab === 'cal') render(); }).catch(function () {});
       var remote = (res[4][0] && res[4][0].data) || {};
       var firstRun = !Object.keys(remote).length;
       if (!firstRun) { var v0 = remote.cfgV; db.settings = Object.assign({}, db.settings, remote); db.settings.cfgV = v0; migrate(db.settings); if (v0 !== db.settings.cfgV) firstRun = true; }
@@ -142,6 +143,22 @@
   }
   function apptsOn(ds) { return db.appts.filter(function (a) { return a.date === ds; }).sort(function (a, b) { return a.time.localeCompare(b.time); }); }
   function active(a) { return a.status !== 'zruseno' && a.status !== 'neprisel'; }
+  // Události z Google Kalendáře Míry (lékař, volno…) pro daný den: [{s, e, title, allDay}] v minutách
+  function gOn(ds) {
+    var out = [], d0 = ds + 'T00:00:00', d1 = iso(addDays(parse(ds), 1)) + 'T00:00:00';
+    (db.gbusy || []).forEach(function (b) {
+      var s1 = String(b.s_local).replace(' ', 'T').slice(0, 19), e1 = String(b.e_local).replace(' ', 'T').slice(0, 19);
+      if (e1 <= d0 || s1 >= d1) return;
+      var sm = s1 <= d0 ? 0 : mins(s1.slice(11, 16)), em = e1 >= d1 ? 1440 : mins(e1.slice(11, 16));
+      out.push({ s: sm, e: em, title: b.summary || 'Obsazeno', allDay: b.all_day || (sm === 0 && em === 1440) });
+    });
+    return out.sort(function (x, y) { return x.s - y.s; });
+  }
+  function gConflicts(a) {
+    var buf = +db.settings.buffer || 0, s = mins(a.time), e = s + (+a.dur || 60);
+    return gOn(a.date).filter(function (g) { return s < g.e + buf && g.s < e + buf; });
+  }
+  function gLabel(g) { return g.allDay ? 'celý den' : hm(g.s) + '–' + (g.e >= 1440 ? '24:00' : hm(g.e)); }
   function conflicts(a) {
     var buf = +db.settings.buffer || 0, s = mins(a.time), e = s + (+a.dur || 60) + buf;
     return db.appts.filter(function (b) {
@@ -229,7 +246,7 @@
       var d = addDays(start, i), ds = iso(d), sh = shiftOf(ds), list = apptsOn(ds).filter(active);
       if (i >= 35 && d.getMonth() !== mo) break;
       cells += '<button type="button" class="d' + (sh.on ? '' : ' off') + (d.getMonth() !== mo ? ' other' : '') + (ds === iso(today()) ? ' today' : '') + '" data-act="day" data-v="' + ds + '" aria-pressed="' + (ds === ui.day) + '" aria-label="' + fmtDL(ds) + ', ' + list.length + ' termínů">' +
-        d.getDate() + '<span class="dots">' + list.slice(0, 6).map(function () { return '<i class="dot"></i>'; }).join('') + '</span>' +
+        d.getDate() + '<span class="dots">' + list.slice(0, 6).map(function () { return '<i class="dot"></i>'; }).join('') + gOn(ds).slice(0, 2).map(function () { return '<i class="dot g"></i>'; }).join('') + '</span>' +
         (sh.on ? '<span class="sh">' + sh.from.replace(':00', '') + '–' + sh.to.replace(':00', '') + (hasBrk(sh) ? '<b class="pz" title="pauza">‖</b>' : '') + '</span>' : '<span class="sh">volno</span>') + '</button>';
     }
     var day = ui.day, sh = shiftOf(day), list = apptsOn(day);
@@ -241,6 +258,7 @@
       (pending ? '<div class="warn" style="margin-top:14px">' + pending + '× čeká na potvrzení – <button class="btn sm g" data-act="pending">Zobrazit</button></div>' : '') +
       '<div class="day-head"><h3>' + fmtDL(day) + '<br><span class="small muted" style="text-transform:none;letter-spacing:0;font-family:var(--s)">' + (sh.on ? 'Směna ' + shLabel(sh) : 'Volno') + '</span></h3>' +
       '<div class="row"><button class="btn sm g" data-act="today">Dnes</button><button class="btn sm" data-act="editShift" data-v="' + day + '">Směna</button></div></div>' +
+      gOn(day).map(function (g) { return '<div class="gev"><span class="gt">' + gLabel(g) + '</span><span class="gn">' + esc(g.title) + '</span><span class="gs">Google</span></div>'; }).join('') +
       (list.length ? list.map(apptRow).join('') : '<div class="empty">Žádné termíny. ' + (sh.on ? 'Klepni na <b>+</b> a přidej termín.' : '') + '</div>') +
       '<div class="row" style="margin-top:14px"><button class="btn g block" data-act="importSms">Vložit rezervaci ze SMS / e-mailu</button></div>';
   }
@@ -296,6 +314,7 @@
       var w = [], o = outOfShift(d), k = conflicts(d);
       if (o) w.push(o);
       if (k.length) w.push('Kolize (včetně přestávky ' + (+db.settings.buffer || 0) + ' min) s: ' + k.map(function (x) { var cc = client(x.clientId); return x.time + ' ' + (cc ? cc.name : ''); }).join(', '));
+      var gk = gConflicts(d); if (gk.length) w.push('V Google Kalendáři máš: ' + gk.map(function (g) { return g.title + ' (' + gLabel(g) + ')'; }).join(', '));
       f.querySelector('#a-warn').innerHTML = w.length ? '<div class="warn">' + w.map(esc).join('<br>') + '</div>' : '';
     }
     ['#a-d', '#a-h', '#a-du'].forEach(function (s) { f.querySelector(s).addEventListener('change', check); });
@@ -760,8 +779,9 @@
     if (gcal.loading) return head + '<p class="small muted" style="margin:0">Načítám…</p></div>';
     if (!gcal.ready) return head + '<p class="small muted" style="margin:0">Propojení s Google Kalendářem zatím není nastavené.</p></div>';
     return head + '<p class="small" style="margin:0 0 6px;color:var(--br)">● Propojeno s ' + esc(gcal.calendar) + '</p>' +
-      '<p class="small muted" style="margin:0 0 12px">Každý nový, přesunutý nebo zrušený termín se do pár vteřin propíše do Google Kalendáře. ⏳ žlutě = čeká na potvrzení, 💈 oranžově = potvrzeno, šedě = hotovo. Zrušené termíny z kalendáře zmizí.</p>' +
-      '<button class="btn block" data-act="gcalSync">Znovu poslat všechny termíny do kalendáře</button></div>';
+      '<p class="small muted" style="margin:0 0 8px"><b>Admin → Google:</b> každý nový, přesunutý nebo zrušený termín se do pár vteřin propíše do Google Kalendáře (⏳ žlutě čeká, 💈 oranžově potvrzeno, šedě hotovo).</p>' +
+      '<p class="small muted" style="margin:0 0 12px"><b>Google → web:</b> co si zapíšeš přímo do Google Kalendáře (lékař, volno, rodina), to web nenabídne k rezervaci a uvidíš to tady v kalendáři šedě. Načítá se každých 5 minut. Událost s volbou „Zobrazit jako: K dispozici“ se nepočítá.</p>' +
+      '<div class="actions two"><button class="btn block" data-act="gcalPull">Načíst z Googlu teď</button><button class="btn block g" data-act="gcalSync">Poslat termíny znovu</button></div></div>';
   }
   function soundRow() { return '<div class="row nrow"><div class="grow"><b>Zvuk v aplikaci</b><div class="small muted">Cinknutí, když přijde rezervace a máš admin otevřený</div></div><label class="switch"><input type="checkbox" id="n-s"' + (nloc.sound ? ' checked' : '') + '><span></span></label></div>'; }
 
@@ -815,6 +835,7 @@
       case 'nOn': nEnable(); break;
       case 'nOff': nDisable(); break;
       case 'nTest': nTest(); break;
+      case 'gcalPull': MPDB.rpc('gcal_pull_now', {}).then(function () { toast('Načítám z Google Kalendáře…'); setTimeout(function () { cloudLoad().then(render).catch(function () {}); }, 5000); }).catch(function () { toast('Nepodařilo se'); }); break;
       case 'gcalSync': MPDB.rpc('gcal_resync', {}).then(function (n) { toast(n ? 'Odesláno ' + n + ' termínů do kalendáře' : 'Žádné termíny k odeslání'); }).catch(function () { toast('Synchronizace se nepodařila'); }); break;
       case 'hideDay': nloc.dayHidden = iso(today()); nsave(); render(); break;
       case 'retrySync': cloudSync(); break;
@@ -878,7 +899,7 @@
     var sh = shiftOf(ds), t = mins(sh.from), end = mins(sh.to);
     var list = apptsOn(ds).filter(active);
     var d0 = (db.settings.services[0] && db.settings.services[0].dur) || 80;
-    for (; t + d0 <= end; t += 15) { var x = { id: '_', date: ds, time: hm(t), dur: d0 }; if (!conflicts(x).length && !outOfShift(x)) return hm(t); }
+    for (; t + d0 <= end; t += 15) { var x = { id: '_', date: ds, time: hm(t), dur: d0 }; if (!conflicts(x).length && !outOfShift(x) && !gConflicts(x).length) return hm(t); }
     return sh.from;
   }
   document.addEventListener('change', function (e) {
@@ -939,7 +960,7 @@
   if (CLOUD) {
     if (MPDB.loggedIn()) {
       $app.innerHTML = '<div class="login"><p class="muted">Načítám…</p></div>';
-      cloudLoad().then(function () { sessionStorage.setItem(SESSION, '1'); render(); badge(); return nInit().then(function () { if (ui.tab === 'set') render(); }); }).catch(function () { sessionStorage.removeItem(SESSION); render(); });
+      cloudLoad().then(function () { sessionStorage.setItem(SESSION, '1'); render(); badge(); MPDB.rpc('gcal_pull_now', {}).then(function () { setTimeout(function () { MPDB.select('gcal_busy', 'select=*').then(function (g) { db.gbusy = g || []; if ($sheet.hidden) render(); }).catch(function () {}); }, 6000); }).catch(function () {}); return nInit().then(function () { if (ui.tab === 'set') render(); }); }).catch(function () { sessionStorage.removeItem(SESSION); render(); });
     } else { sessionStorage.removeItem(SESSION); render(); }
     // po návratu do aplikace načíst nové rezervace z webu
     document.addEventListener('visibilitychange', function () {
