@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Playfair+Display:ital,wght@0,700;1,400&family=Inter:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"HealthAndBeautyBusiness","name":"Mr. Pediker – Pedikúra by Míra","url":"https://mrpediker.cz","telephone":"+420737307321","email":"mrpediker@seznam.cz","image":"https://mrpediker.cz/img/mira-portret.jpg","priceRange":"150–1290 Kč","address":{"@type":"PostalAddress","streetAddress":"Pospíšilova 311/10","postalCode":"500 03","addressLocality":"Hradec Králové","addressCountry":"CZ"},"sameAs":["https://www.instagram.com/pedikura_by_mira/","https://www.facebook.com/profile.php?id=61596270305123"]}
 </script>
@@ -113,64 +113,100 @@
 </section>
 
 <section id="poukaz" class="xmas">
-<div class="wrap">
-<div class="xmas-head">
+<div class="wrap xmas-grid">
+<div class="xmas-copy">
 <svg class="xmas-orn" viewBox="0 0 120 40" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.2"><path d="M0 20h44M76 20h44"/><path d="M60 4l3.6 10.4L74 18l-10.4 3.6L60 32l-3.6-10.4L46 18l10.4-3.6z"/></g><circle cx="38" cy="20" r="2" fill="currentColor"/><circle cx="82" cy="20" r="2" fill="currentColor"/></svg>
-<p class="kicker center">Vánoce 2026</p>
-<h2 class="h2 center">Darujte pohodlné nohy</h2>
-<p class="xmas-lead">Dárkový poukaz na pedikúru je dárek, který potěší každého. Vyberte hodnotu nebo konkrétní ošetření – poukaz vám pošlu e-mailem jako PDF k&nbsp;vytištění, nebo si ho vyzvednete osobně v&nbsp;krásném provedení.</p>
+<p class="kicker">Vánoce 2026</p>
+<h2 class="h2">Darujte pohodlné nohy</h2>
+<p class="xmas-lead">Dárkový poukaz na pedikúru potěší každého, kdo je celý den na nohou. Na částku nebo na konkrétní ošetření, s vaším věnováním – e-mailem jako PDF, nebo vytištěný k vyzvednutí.</p>
+<ul class="xmas-list"><li>500 – 2 000 Kč nebo vlastní částka</li><li>Platnost 6 měsíců</li><li>Objednávka za minutu, platbu domluvíme</li></ul>
+<button class="btn btn-red" type="button" data-vc-open>Objednat poukaz</button>
 </div>
-<form class="vc" id="vc" novalidate>
-<div class="vc-card">
-<p class="vc-step">1. Jaký poukaz?</p>
-<div class="seg" role="tablist" aria-label="Typ poukazu">
+<figure class="mv-fig"><div class="mv mv-rot" aria-hidden="true">
+<div class="mv-ph"><img src="img/mira-portret-600.jpg" alt="" loading="lazy" decoding="async"><span class="mv-sig"><b>Na vaše nohy se těší</b>Míra Hořčica</span></div>
+<div class="mv-ct"><b class="mv-br">Mr. Pediker <i>by Míra</i></b><svg class="mv-orn" viewBox="0 0 120 40"><g fill="none" stroke="#C99A4A" stroke-width="1.4"><path d="M0 20h44M76 20h44"/><path d="M60 4l3.6 10.4L74 18l-10.4 3.6L60 32l-3.6-10.4L46 18l10.4-3.6z"/></g></svg><span class="mv-k">Dárkový poukaz</span><span class="mv-h">Veselé Vánoce</span><span class="mv-s">a pohodlné kroky do nového roku</span><span class="mv-v">1 000 Kč</span><span class="mv-to">Pro: <b>Maminka</b></span><span class="mv-msg">„Krásné Vánoce a ať se ti dobře chodí!“</span>
+<span class="mv-meta"><span>Kód <b>VAN-7K3QD</b><br>Platí 6 měsíců</span><span class="r">mrpediker.cz<br>737 307 321</span></span></div>
+<i class="mv-pole"></i>
+</div><figcaption>Takhle poukaz vypadá – s vaší částkou, jménem i věnováním</figcaption></figure>
+</div>
+</section>
+
+<div class="vcm" id="vcm" role="dialog" aria-modal="true" aria-labelledby="vcm-title" hidden>
+<div class="vcm-box">
+<button class="vcm-x" type="button" data-vc-close aria-label="Zavřít">×</button>
+<p class="kicker" id="vcm-title">Dárkový poukaz</p>
+<form class="bk vc" id="vc" novalidate>
+<ol class="bk-steps" aria-hidden="true"><li class="on"></li><li></li><li></li><li></li></ol>
+
+<fieldset class="bk-pane" data-step="1">
+<legend><h3>1. Jaký poukaz?</h3></legend>
+<div class="seg" role="group" aria-label="Typ poukazu">
 <button type="button" class="seg-b" data-kind="value" aria-pressed="true">Na částku</button>
 <button type="button" class="seg-b" data-kind="service" aria-pressed="false">Na ošetření</button>
 </div>
 <div id="vc-values" class="vc-chips" role="group" aria-label="Hodnota poukazu">
 <button type="button" class="chipv" data-v="500">500 Kč</button>
-<button type="button" class="chipv" data-v="1000" aria-pressed="true">1 000 Kč</button>
+<button type="button" class="chipv" data-v="1000">1 000 Kč</button>
 <button type="button" class="chipv" data-v="1500">1 500 Kč</button>
 <button type="button" class="chipv" data-v="2000">2 000 Kč</button>
 <label class="chipv chipv-own"><span>Jiná částka</span><input id="vc-own" type="number" inputmode="numeric" min="300" max="20000" step="50" placeholder="Kč"></label>
 </div>
 <div id="vc-services" class="opts" hidden></div>
-</div>
+</fieldset>
 
-<div class="vc-card">
-<p class="vc-step">2. Pro koho?</p>
-<div class="field"><label for="vc-to">Jméno obdarovaného (nepovinné)</label><input id="vc-to" maxlength="80" placeholder="Např. Jana nebo maminka"></div>
-<div class="field"><label for="vc-msg">Věnování na poukaz (nepovinné)</label><textarea id="vc-msg" maxlength="300" placeholder="Krásné Vánoce a ať se ti dobře chodí!"></textarea></div>
+<fieldset class="bk-pane" data-step="2" hidden>
+<legend><h3>2. Pro koho?</h3></legend>
+<p class="hint">Obojí je nepovinné – vytiskne se přímo na poukaz.</p>
+<div class="mv mv-live" aria-hidden="true">
+<div class="mv-ph"><img src="img/mira-portret-600.jpg" alt="" loading="lazy" decoding="async"><span class="mv-sig"><b>Na vaše nohy se těší</b>Míra Hořčica</span></div>
+<div class="mv-ct"><b class="mv-br">Mr. Pediker <i>by Míra</i></b><svg class="mv-orn" viewBox="0 0 120 40"><g fill="none" stroke="#C99A4A" stroke-width="1.4"><path d="M0 20h44M76 20h44"/><path d="M60 4l3.6 10.4L74 18l-10.4 3.6L60 32l-3.6-10.4L46 18l10.4-3.6z"/></g></svg><span class="mv-k">Dárkový poukaz</span><span class="mv-h">Veselé Vánoce</span><span class="mv-s">a pohodlné kroky do nového roku</span><span class="mv-v" data-mv="val"></span><span class="mv-to" data-mv="to"></span><span class="mv-msg" data-mv="msg"></span>
+<span class="mv-meta"><span>Kód <b>VAN-7K3QD</b><br>Platí 6 měsíců</span><span class="r">mrpediker.cz<br>737 307 321</span></span></div>
+<i class="mv-pole"></i>
 </div>
+<div class="field"><label for="vc-to">Jméno obdarovaného</label><input id="vc-to" maxlength="80" placeholder="Např. Jana nebo maminka"></div>
+<div class="field"><label for="vc-msg">Věnování</label><textarea id="vc-msg" maxlength="300" placeholder="Krásné Vánoce a ať se ti dobře chodí!"></textarea></div>
+</fieldset>
 
-<div class="vc-card">
-<p class="vc-step">3. Jak ho chcete předat?</p>
+<fieldset class="bk-pane" data-step="3" hidden>
+<legend><h3>3. Jak ho chcete předat?</h3></legend>
 <div class="opts">
-<button type="button" class="opt" data-del="email" aria-pressed="true"><span>E-mailem jako PDF<small>Po zaplacení vám ho pošlu k vytištění nebo přeposlání</small></span><b>✉</b></button>
+<button type="button" class="opt" data-del="email" aria-pressed="false"><span>E-mailem jako PDF<small>Po zaplacení vám ho pošlu k vytištění nebo přeposlání</small></span><b>✉</b></button>
 <button type="button" class="opt" data-del="osobne" aria-pressed="false"><span>Vyzvednu si osobně<small>Tištěný poukaz v provozovně, Pospíšilova 311/10, Hradec Králové</small></span><b>🎁</b></button>
 </div>
-</div>
+</fieldset>
 
-<div class="vc-card">
-<p class="vc-step">4. Kontakt na vás</p>
+<fieldset class="bk-pane" data-step="4" hidden>
+<legend><h3>4. Kontakt a odeslání</h3></legend>
 <div class="field"><label for="vc-name">Jméno a příjmení</label><input id="vc-name" autocomplete="name"></div>
 <div class="field"><label for="vc-tel">Telefon</label><input id="vc-tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="+420"></div>
 <div class="field"><label for="vc-mail">E-mail <span id="vc-mail-req">(pošlu na něj poukaz)</span></label><input id="vc-mail" type="email" inputmode="email" autocomplete="email"></div>
-<div class="vc-sum" id="vc-sum"></div>
+<div class="mv mv-live" aria-hidden="true">
+<div class="mv-ph"><img src="img/mira-portret-600.jpg" alt="" loading="lazy" decoding="async"><span class="mv-sig"><b>Na vaše nohy se těší</b>Míra Hořčica</span></div>
+<div class="mv-ct"><b class="mv-br">Mr. Pediker <i>by Míra</i></b><svg class="mv-orn" viewBox="0 0 120 40"><g fill="none" stroke="#C99A4A" stroke-width="1.4"><path d="M0 20h44M76 20h44"/><path d="M60 4l3.6 10.4L74 18l-10.4 3.6L60 32l-3.6-10.4L46 18l10.4-3.6z"/></g></svg><span class="mv-k">Dárkový poukaz</span><span class="mv-h">Veselé Vánoce</span><span class="mv-s">a pohodlné kroky do nového roku</span><span class="mv-v" data-mv="val"></span><span class="mv-to" data-mv="to"></span><span class="mv-msg" data-mv="msg"></span>
+<span class="mv-meta"><span>Kód <b>VAN-7K3QD</b><br>Platí 6 měsíců</span><span class="r">mrpediker.cz<br>737 307 321</span></span></div>
+<i class="mv-pole"></i>
+</div>
+<div class="summary"><dl id="vc-sum"></dl></div>
 <p class="hint">Platbu (převodem nebo v hotovosti) s vámi domluvím telefonem nebo e-mailem. Poukaz platí 6 měsíců od vystavení.</p>
 <label class="check"><input type="checkbox" id="vc-terms"> <span>Souhlasím s <a href="obchodni-podminky" target="_blank">obchodními podmínkami</a> a beru na vědomí <a href="ochrana-osobnich-udaju" target="_blank">zpracování osobních údajů</a>.</span></label>
-<p class="err" id="vc-err" role="alert"></p>
-<button class="btn btn-red btn-block" id="vc-send" type="submit">Objednat poukaz</button>
-</div>
-<div class="vc-card vc-done" id="vc-done" hidden>
+<div class="send"><button class="btn btn-red btn-block" id="vc-send" type="submit">Objednat poukaz</button></div>
+</fieldset>
+
+<div class="bk-pane bk-done" data-step="5" hidden>
 <p class="kicker">Děkuji!</p>
 <p class="big">Objednáno 🎄</p>
 <p class="hint" id="vc-done-text"></p>
-<button class="btn btn-line" type="button" id="vc-again">Objednat další poukaz</button>
+<button class="btn btn-line" type="button" data-vc-close>Zavřít</button>
+</div>
+
+<p class="err" id="vc-err" role="alert"></p>
+<div class="bk-nav" id="vc-nav">
+<button class="btn btn-line" type="button" id="vc-back" hidden>Zpět</button>
+<button class="btn btn-red" type="button" id="vc-next">Pokračovat</button>
 </div>
 </form>
 </div>
-</section>
+</div>
 
 <section id="o-mne">
 <div class="wrap about">
@@ -376,6 +412,6 @@
 
 <script src="config.js" defer></script>
 <script src="db.js?v=2" defer></script>
-<script src="app.js?v=2" defer></script>
+<script src="app.js?v=3" defer></script>
 </body>
 </html>
