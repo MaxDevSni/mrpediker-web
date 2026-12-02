@@ -63,6 +63,7 @@
       if (!values.length) return Promise.resolve();
       return req('/rest/v1/' + table + '?' + col + '=in.(' + values.map(encodeURIComponent).join(',') + ')', { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
     },
+    update: function (table, query, patch) { return req('/rest/v1/' + table + '?' + query, { method: 'PATCH', body: patch, headers: { Prefer: 'return=minimal' } }); },
     rpc: function (fn, args, anon) { return req('/rest/v1/rpc/' + fn, { method: 'POST', body: args || {} }, anon); },
     selectPublic: function (table, query) { return req('/rest/v1/' + table + '?' + (query || 'select=*'), {}, true); }
   };

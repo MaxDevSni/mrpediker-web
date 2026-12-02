@@ -96,7 +96,7 @@ begin
   select * into sh from public.shifts where date = d;
   if n > 0 then
     body := 'Dnes tě čeká ' || private.plural(n, 'termín', 'termíny', 'termínů') || ', první v ' || to_char(first_t, 'FMHH24:MI') ||
-            '. Odhad tržby ' || to_char(total, 'FM999G999') || ' Kč.' || E'\n' ||
+            '. Odhad tržby ' || replace(to_char(total, 'FM999,999'), ',', ' ') || ' Kč.' || E'\n' ||
             private.pick(array['Každé ošetření je pro někoho lepší den.', 'Dneska z toho uděláme skvělý den!', 'Pohodlné nohy, spokojení lidé – jdeme na to.',
                                 'Ty jsi Mr. Pediker. Ukaž jim to.', 'Malé kroky, velký výsledek. Hodně štěstí!']);
   elsif sh.is_on then

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Dárkový poukaz – Mr. Pediker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Playfair+Display:ital,wght@0,700;1,400;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+@page{size:210mm 148mm;margin:0}
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+html,body{margin:0;background:#0d0b09}
+body{display:flex;justify-content:center;padding:24px 0}
+@media print{body{padding:0;display:block}}
+.v{position:relative;width:210mm;height:148mm;overflow:hidden;background:#16130F;color:#F3EAD8;font-family:Inter,system-ui,sans-serif;display:grid;grid-template-columns:42% 58%}
+/* fotka */
+.ph{position:relative;overflow:hidden}
+.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:52% 18%;filter:saturate(.75) contrast(1.06) sepia(.18) brightness(.92)}
+.ph::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(22,19,15,0) 55%,#16130F 100%),linear-gradient(0deg,rgba(22,19,15,.85) 0,rgba(22,19,15,0) 38%),radial-gradient(120% 80% at 30% 0,rgba(142,42,36,.25),transparent 60%)}
+.sig{position:absolute;left:8mm;bottom:9mm;z-index:2}
+.sig b{display:block;font:600 9pt/1.2 Oswald,Anton,sans-serif;letter-spacing:.28em;text-transform:uppercase;color:#C99A4A}
+.sig span{display:block;font:italic 500 15pt/1.15 "Playfair Display",Lora,Georgia,serif;color:#F3EAD8;margin-top:1mm}
+/* obsah */
+.ct{position:relative;padding:13mm 13mm 12mm 6mm;display:flex;flex-direction:column;align-items:center;text-align:center;background:radial-gradient(110% 70% at 70% 0,#3a1714 0,#16130F 62%)}
+.ct::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.55;background-image:radial-gradient(1.2px 1.2px at 18% 14%,#F3EAD8 50%,transparent 51%),radial-gradient(1px 1px at 82% 9%,#F3EAD8 50%,transparent 51%),radial-gradient(1.4px 1.4px at 92% 30%,#C99A4A 50%,transparent 51%),radial-gradient(1px 1px at 60% 6%,#F3EAD8 50%,transparent 51%),radial-gradient(1px 1px at 8% 40%,#C99A4A 50%,transparent 51%)}
+.frame{position:absolute;inset:5mm;border:1px solid #C99A4A;outline:1px solid rgba(201,154,74,.55);outline-offset:-1.8mm;pointer-events:none;z-index:3}
+.brand{font:700 11pt/1 Oswald,Anton,sans-serif;letter-spacing:.3em;text-transform:uppercase;padding-top:.05em}
+.brand i{font:italic 400 10.5pt "Playfair Display",Lora,Georgia,serif;letter-spacing:0;text-transform:none;color:#C99A4A;margin-left:1.5mm}
+.orn{margin:5mm 0 2mm;width:30mm;height:10mm}
+.k{font:600 8.5pt/1.3 Inter,sans-serif;letter-spacing:.38em;text-transform:uppercase;color:#C99A4A;margin:0}
+h1{margin:1mm 0 0;font:700 27pt/1.12 Oswald,Anton,sans-serif;letter-spacing:.04em;text-transform:uppercase;padding-top:.06em}
+.xm{margin:.5mm 0 0;font:italic 400 12.5pt/1.3 "Playfair Display",Lora,Georgia,serif;color:#C99A4A}
+.val{margin:5mm 0 0;padding:3mm 7mm 3.2mm;border-top:1px solid #3A322A;border-bottom:1px solid #3A322A;font:700 26pt/1.15 "Playfair Display",Lora,Georgia,serif;color:#F3EAD8}
+.val.sm{font-size:17pt}
+.to{margin:4mm 0 0;font:500 10.5pt/1.4 Inter,sans-serif;color:#d9ccb3}
+.to b{color:#F3EAD8;font-weight:600}
+.msg{margin:1.5mm 0 0;max-width:92mm;font:italic 400 10pt/1.45 "Playfair Display",Lora,Georgia,serif;color:#cdbfa5}
+.meta{margin-top:auto;width:100%;display:flex;justify-content:space-between;align-items:flex-end;gap:4mm;font:400 7.5pt/1.5 Inter,sans-serif;color:#A89A85;text-align:left}
+.meta b{color:#F3EAD8;font-weight:600}
+.meta .r{text-align:right}
+.code{display:inline-block;margin-top:.6mm;padding:1mm 2mm;border:1px solid #C99A4A;color:#C99A4A;font:600 8.5pt/1 Inter,sans-serif;letter-spacing:.12em}
+.pole{position:absolute;left:0;right:0;bottom:0;height:3mm;z-index:4;background:repeating-linear-gradient(-45deg,#8E2A24 0 4mm,#F3EAD8 4mm 8mm,#1F3346 8mm 12mm,#F3EAD8 12mm 16mm)}
+.bar{position:fixed;top:12px;right:12px;display:flex;gap:8px;z-index:9}
+.bar button{padding:12px 16px;font:600 14px Inter,sans-serif;border:0;background:#C99A4A;color:#16130F;cursor:pointer}
+@media print{.bar{display:none}}
+</style>
+</head>
+<body>
+<div class="bar"><button onclick="print()">Tisk / uložit PDF</button></div>
+<div class="v" id="v">
+  <div class="ph"><img src="../img/mira-portret.jpg" alt=""><div class="sig"><b>Na vaše nohy se těší</b><span>Míra Hořčica</span></div></div>
+  <div class="ct">
+    <div class="brand">Mr. Pediker<i>by Míra</i></div>
+    <svg class="orn" viewBox="0 0 120 40"><g fill="none" stroke="#C99A4A" stroke-width="1.3"><path d="M0 20h44M76 20h44"/><path d="M60 4l3.6 10.4L74 18l-10.4 3.6L60 32l-3.6-10.4L46 18l10.4-3.6z"/></g><circle cx="38" cy="20" r="2.2" fill="#C99A4A"/><circle cx="82" cy="20" r="2.2" fill="#C99A4A"/></svg>
+    <p class="k">Dárkový poukaz</p>
+    <h1>Veselé Vánoce</h1>
+    <p class="xm">a pohodlné kroky do nového roku</p>
+    <div class="val" id="val"></div>
+    <p class="to" id="to"></p>
+    <p class="msg" id="msg"></p>
+    <div class="meta">
+      <div>Kód poukazu<br><span class="code" id="code"></span><br>Platí do <b id="valid"></b></div>
+      <div class="r">Rezervace na <b>mrpediker.cz</b><br>nebo na tel. <b id="tel">737 307 321</b><br>Pospíšilova 311/10, Hradec Králové</div>
+    </div>
+  </div>
+  <div class="frame"></div>
+  <div class="pole"></div>
+</div>
+<script>
+(function () {
+  var d = {};
+  try { d = JSON.parse(decodeURIComponent(location.hash.slice(1)) || '{}'); } catch (e) {}
+  function t(id, s) { document.getElementById(id).textContent = s || ''; }
+  var big = d.kind === 'service' ? d.service : (String(d.value || 0).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' Kč');
+  t('val', big); if (d.kind === 'service' && String(big).length > 16) document.getElementById('val').classList.add('sm');
+  var to = String(d.recipient || '').replace(/^pro\s+/i, '');
+  document.getElementById('to').innerHTML = to ? 'Pro: <b></b>' : ''; if (to) document.querySelector('#to b').textContent = to;
+  t('msg', d.message ? '„' + d.message + '“' : '');
+  t('code', d.code || 'VAN-XXXXX'); t('valid', d.valid || ''); if (d.tel) t('tel', d.tel);
+  document.title = 'Poukaz ' + (d.code || '') + ' – Mr. Pediker';
+  if (d.print) { var go = function () { setTimeout(function () { print(); }, 350); }; if (document.fonts && document.fonts.ready) document.fonts.ready.then(go); else go(); }
+})();
+</script>
+</body>
+</html>

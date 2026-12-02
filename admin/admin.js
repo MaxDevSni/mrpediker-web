@@ -220,11 +220,11 @@
   }
 
   /* ---------- Rámec ---------- */
-  var TABS = [['cal', 'Kalendář', I.cal], ['shift', 'Směny', I.shift], ['cli', 'Klienti', I.cli], ['fin', 'Přehled', I.fin], ['inv', 'Faktury', I.inv], ['set', 'Nastavení', I.set]];
+  var TABS = [['cal', 'Kalendář', I.cal], ['shift', 'Směny', I.shift], ['cli', 'Klienti', I.cli], ['fin', 'Přehled', I.fin], ['inv', 'Doklady', I.inv], ['set', 'Nastavení', I.set]];
   function render() {
     if (sessionStorage.getItem(SESSION) !== '1') return loginView();
-    var title = { cal: 'Kalendář', shift: 'Směny', cli: 'Klienti', fin: 'Přehled', inv: 'Faktury', set: 'Nastavení' }[ui.tab];
-    var body = { cal: calView, shift: shiftView, cli: ui.clientId ? clientDetail : clientsView, fin: finView, inv: invView, set: setView }[ui.tab]();
+    var title = { cal: 'Kalendář', shift: 'Směny', cli: 'Klienti', fin: 'Přehled', inv: ui.invMode === 'inv' ? 'Faktury' : 'Poukazy', set: 'Nastavení' }[ui.tab];
+    var body = { cal: calView, shift: shiftView, cli: ui.clientId ? clientDetail : clientsView, fin: finView, inv: docsView, set: setView }[ui.tab]();
     var t = today(), upcoming = db.appts.filter(function (a) { return a.date === iso(t) && active(a); }).length;
     $app.innerHTML =
       '<header class="top"><h1>' + title + '<small>' + DNL[t.getDay()] + ' ' + t.getDate() + '. ' + MG[t.getMonth()] + ' · dnes ' + upcoming + ' ' + (upcoming === 1 ? 'termín' : upcoming > 1 && upcoming < 5 ? 'termíny' : 'termínů') + '</small></h1>' +
@@ -249,6 +249,7 @@
         d.getDate() + '<span class="dots">' + list.slice(0, 6).map(function () { return '<i class="dot"></i>'; }).join('') + gOn(ds).slice(0, 2).map(function () { return '<i class="dot g"></i>'; }).join('') + '</span>' +
         (sh.on ? '<span class="sh">' + sh.from.replace(':00', '') + '–' + sh.to.replace(':00', '') + (hasBrk(sh) ? '<b class="pz" title="pauza">‖</b>' : '') + '</span>' : '<span class="sh">volno</span>') + '</button>';
     }
+    if (CLOUD && vc.list == null && !vc.loading && MPDB.loggedIn()) setTimeout(vcLoad, 0);
     var day = ui.day, sh = shiftOf(day), list = apptsOn(day);
     var pending = db.appts.filter(function (a) { return a.status === 'ceka'; }).length;
     return installCard(false) + dayCard() + '<div class="cal-head"><button class="btn icon g" data-act="month" data-v="-1" aria-label="Předchozí měsíc">' + I.l + '</button>' +
@@ -256,6 +257,7 @@
       '<div class="cal">' + ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'].map(function (x) { return '<span class="dn">' + x + '</span>'; }).join('') + cells + '</div>' +
       '<div class="legend"><span><i style="background:var(--sf)"></i>Pracovní den</span><span><i style="background:#1b1713;border:1px solid var(--hair)"></i>Volno</span><span><i class="dot" style="border-radius:50%;background:var(--br)"></i>Termín</span></div>' +
       (pending ? '<div class="warn" style="margin-top:14px">' + pending + '× čeká na potvrzení – <button class="btn sm g" data-act="pending">Zobrazit</button></div>' : '') +
+      (vcNew() ? '<div class="warn" style="margin-top:10px">🎁 ' + vcNew() + '× nová objednávka poukazu – <button class="btn sm g" data-act="tab" data-v="inv">Zobrazit</button></div>' : '') +
       '<div class="day-head"><h3>' + fmtDL(day) + '<br><span class="small muted" style="text-transform:none;letter-spacing:0;font-family:var(--s)">' + (sh.on ? 'Směna ' + shLabel(sh) : 'Volno') + '</span></h3>' +
       '<div class="row"><button class="btn sm g" data-act="today">Dnes</button><button class="btn sm" data-act="editShift" data-v="' + day + '">Směna</button></div></div>' +
       gOn(day).map(function (g) { return '<div class="gev"><span class="gt">' + gLabel(g) + '</span><span class="gn">' + esc(g.title) + '</span><span class="gs">Google</span></div>'; }).join('') +
@@ -628,6 +630,93 @@
     return { clientId: cid, items: appts.map(function (a) { return { name: a.service + ' (' + fmtCZ(a.date) + ')', qty: 1, price: +a.price || 0 }; }), apptIds: appts.map(function (a) { return a.id; }) };
   }
 
+
+  /* ---------- Dárkové poukazy ---------- */
+  var vc = { list: null, loading: false };
+  var VST = { nova: 'Nová – domluvit platbu', zaplaceno: 'Zaplaceno – předat', predano: 'Předáno', uplatneno: 'Uplatněno', zruseno: 'Zrušeno' };
+  function vcLoad() {
+    if (!CLOUD || vc.loading) return; vc.loading = true;
+    MPDB.select('vouchers', 'select=*&order=created_at.desc').then(function (r) { vc.list = r || []; }).catch(function () { vc.list = vc.list || []; vc.err = true; })
+      .then(function () { vc.loading = false; if (ui.tab === 'inv' || ui.tab === 'cal') render(); });
+  }
+  function vcWhat(x) { return x.kind === 'value' ? kc(x.value) : x.service + (x.value ? ' (' + kc(x.value) + ')' : ''); }
+  function vcNew() { return (vc.list || []).filter(function (x) { return x.status === 'nova'; }).length; }
+  function docsView() {
+    if (!ui.invMode) ui.invMode = 'vc';
+    var seg = '<div class="seg2"><button data-act="invMode" data-v="vc" aria-pressed="' + (ui.invMode === 'vc') + '">Poukazy' + (vcNew() ? ' <i class="nb">' + vcNew() + '</i>' : '') + '</button><button data-act="invMode" data-v="inv" aria-pressed="' + (ui.invMode === 'inv') + '">Faktury</button></div>';
+    return seg + (ui.invMode === 'inv' ? invView() : vcView());
+  }
+  function vcView() {
+    if (!CLOUD) return '<div class="empty">Poukazy z webu fungují jen s databází.</div>';
+    if (vc.list == null) { vcLoad(); return '<div class="empty">Načítám…</div>'; }
+    var L = vc.list, active = L.filter(function (x) { return x.status === 'zaplaceno' || x.status === 'predano'; });
+    var open = active.reduce(function (n, x) { return n + (+x.value || 0); }, 0);
+    var groups = [['nova', 'Nové objednávky'], ['zaplaceno', 'Zaplacené – předat'], ['predano', 'Platné (předané)'], ['uplatneno', 'Uplatněné'], ['zruseno', 'Zrušené']];
+    return '<div class="stats" style="grid-template-columns:1fr 1fr 1fr"><div class="stat"><b>' + vcNew() + '</b><span>Nové</span></div><div class="stat"><b>' + active.length + '</b><span>Platné</span></div><div class="stat"><b>' + kc(open).replace(' Kč', '') + '</b><span>Kč k uplatnění</span></div></div>' +
+      '<div class="actions two" style="margin:0 0 6px"><button class="btn g block" data-act="vcReload">Obnovit</button><button class="btn block" data-act="vcAdd">Nový poukaz</button></div>' +
+      '<p class="small muted">Objednávky z webu. Domluv platbu, označ „Zaplaceno“, vytiskni nebo pošli PDF a označ „Předáno“. Při ošetření poukaz „Uplatni“.</p>' +
+      (L.length ? groups.map(function (g) {
+        var it = L.filter(function (x) { return x.status === g[0]; }); if (!it.length) return '';
+        return '<div class="h2">' + g[1] + '</div>' + it.map(function (x) {
+          return '<button class="vcrow st-' + x.status + '" data-act="vcOpen" data-v="' + x.id + '"><span class="vcc">' + esc(x.code) + '</span><span class="vcw"><b>' + esc(vcWhat(x)) + '</b><small>' + esc(x.buyer_name) + ' · ' + (x.delivery === 'email' ? '✉ e-mailem' : '🎁 osobně') + ' · ' + fmtCZ(String(x.created_at).slice(0, 10)) + '</small></span><span class="vcs">' + (x.status === 'nova' ? 'Nová' : '') + '</span></button>';
+        }).join('');
+      }).join('') : '<div class="empty">Zatím žádné poukazy. Objednávky z webu se objeví tady.</div>');
+  }
+  function vcGet(id) { return (vc.list || []).filter(function (x) { return x.id === id; })[0]; }
+  function vcSheet(id) {
+    var x = vcGet(id); if (!x) return;
+    var rows = [['Kód', '<b>' + esc(x.code) + '</b>'], ['Poukaz', esc(vcWhat(x))], ['Pro', esc(x.recipient || '—')], ['Věnování', esc(x.message || '—')], ['Předání', x.delivery === 'email' ? 'E-mailem jako PDF' : 'Osobní vyzvednutí'],
+      ['Kupující', esc(x.buyer_name)], ['Telefon', '<a href="tel:' + esc(x.buyer_tel.replace(/\s/g, '')) + '">' + esc(x.buyer_tel) + '</a>'], ['E-mail', x.buyer_email ? '<a href="mailto:' + esc(x.buyer_email) + '">' + esc(x.buyer_email) + '</a>' : '—'],
+      ['Platí do', x.valid_until ? fmtCZ(x.valid_until) : '—'], ['Stav', VST[x.status]]];
+    var next = { nova: [['zaplaceno', 'Zaplaceno ✓']], zaplaceno: [['predano', x.delivery === 'email' ? 'Odesláno ✓' : 'Předáno ✓']], predano: [['uplatneno', 'Uplatnit při ošetření']], uplatneno: [], zruseno: [['nova', 'Obnovit']] }[x.status] || [];
+    openSheet('<h2>Poukaz ' + esc(x.code) + '<button class="close" data-act="close" aria-label="Zavřít">×</button></h2>' +
+      '<dl class="vcdl">' + rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('') + '</dl>' +
+      '<div class="field"><label for="vc-note">Poznámka (jen pro tebe)</label><input id="vc-note" value="' + esc(x.note || '') + '" placeholder="Např. zaplaceno převodem 3. 12."></div>' +
+      '<div class="actions">' + next.map(function (n) { return '<button class="btn p block" data-act="vcSet" data-v="' + x.id + '|' + n[0] + '">' + n[1] + '</button>'; }).join('') +
+      '<button class="btn block" data-act="vcPrint" data-v="' + x.id + '">Poukaz – tisk / uložit PDF</button>' +
+      (x.buyer_email ? '<a class="btn block" href="' + vcMail(x) + '">E-mail kupujícímu</a>' : '') +
+      '<a class="btn g block" href="tel:' + esc(x.buyer_tel.replace(/\s/g, '')) + '">Zavolat ' + esc(x.buyer_name.split(' ')[0]) + '</a>' +
+      (x.status !== 'zruseno' && x.status !== 'uplatneno' ? '<button class="btn g block" data-act="vcSet" data-v="' + x.id + '|zruseno">Zrušit objednávku</button>' : '') + '</div>');
+  }
+  function vcMail(x) {
+    var s = db.settings, paid = x.status !== 'nova';
+    var body = paid
+      ? 'Dobrý den,\n\nděkuji za objednávku. V příloze posílám dárkový poukaz ' + x.code + ' (' + vcWhat(x) + '), platný do ' + fmtCZ(x.valid_until) + '.\nTermín si obdarovaný rezervuje na mrpediker.cz nebo na tel. ' + s.tel + '.\n\nKrásné Vánoce!\nMiroslav Hořčica – Mr. Pediker'
+      : 'Dobrý den,\n\nděkuji za objednávku dárkového poukazu ' + x.code + ' (' + vcWhat(x) + ').\n' + (s.bank ? 'Platbu prosím pošlete na účet ' + s.bank + ', částka ' + kc(x.value) + ', do zprávy uveďte ' + x.code + '.\n' : 'Platbu domluvíme – převodem nebo v hotovosti.\n') + (x.delivery === 'email' ? 'Po připsání platby vám poukaz pošlu e-mailem.' : 'Po zaplacení si poukaz můžete vyzvednout v provozovně, Pospíšilova 311/10, Hradec Králové.') + '\n\nDěkuji a krásné Vánoce!\nMiroslav Hořčica – Mr. Pediker\n' + s.tel;
+    return 'mailto:' + esc(x.buyer_email) + '?subject=' + encodeURIComponent('Dárkový poukaz ' + x.code + ' – Mr. Pediker') + '&body=' + encodeURIComponent(body);
+  }
+  function vcSet(id, status) {
+    var x = vcGet(id); if (!x) return;
+    var patch = { status: status, note: (document.getElementById('vc-note') || {}).value || x.note || null };
+    if (status === 'zaplaceno') patch.paid_at = new Date().toISOString();
+    if (status === 'uplatneno') patch.used_at = new Date().toISOString();
+    MPDB.update('vouchers', 'id=eq.' + id, patch).then(function () { Object.assign(x, patch); closeSheet(); render(); toast(status === 'zaplaceno' ? 'Zaplaceno – teď poukaz předej 🎁' : status === 'uplatneno' ? 'Poukaz uplatněn' : 'Uloženo'); })
+      .catch(function () { toast('Nepodařilo se uložit'); });
+  }
+  function vcAdd() {
+    openSheet('<h2>Nový poukaz<button class="close" data-act="close" aria-label="Zavřít">×</button></h2>' +
+      '<p class="small muted" style="margin-top:0">Pro poukaz prodaný v provozovně nebo po telefonu.</p>' +
+      '<div class="two"><div class="field"><label for="na-v">Hodnota (Kč)</label><input id="na-v" type="number" inputmode="numeric" value="1000"></div><div class="field"><label for="na-s">nebo ošetření</label><select id="na-s"><option value="">— na částku —</option>' + db.settings.services.map(function (x) { return '<option value="' + esc(x.name) + '|' + x.price + '">' + esc(x.name) + '</option>'; }).join('') + '</select></div></div>' +
+      '<div class="field"><label for="na-to">Pro koho</label><input id="na-to"></div><div class="field"><label for="na-m">Věnování</label><input id="na-m"></div>' +
+      '<div class="two"><div class="field"><label for="na-n">Kupující</label><input id="na-n"></div><div class="field"><label for="na-t">Telefon</label><input id="na-t" type="tel"></div></div>' +
+      '<div class="field"><label for="na-e">E-mail (nepovinné)</label><input id="na-e" type="email"></div>' +
+      '<div class="actions"><button class="btn p block" data-act="vcCreate">Vytvořit poukaz</button></div>');
+  }
+  function vcCreate() {
+    var g = function (id) { return (document.getElementById(id).value || '').trim(); }, sv = g('na-s').split('|');
+    var args = { p_kind: sv[0] ? 'service' : 'value', p_value: sv[0] ? +sv[1] : +g('na-v'), p_service: sv[0] || null, p_recipient: g('na-to'), p_message: g('na-m'), p_name: g('na-n'), p_tel: g('na-t'), p_email: g('na-e'), p_delivery: g('na-e') ? 'email' : 'osobne' };
+    MPDB.rpc('order_voucher', args).then(function (code) {
+      return MPDB.update('vouchers', 'code=eq.' + code, { status: 'zaplaceno', paid_at: new Date().toISOString() }).then(function () { closeSheet(); vc.list = null; vcLoad(); toast('Poukaz ' + code + ' vytvořen'); });
+    }).catch(function (e) { toast(e.message || 'Nepodařilo se'); });
+  }
+  function vcPrint(id) {
+    var x = vcGet(id); if (!x) return;
+    var d = { code: x.code, kind: x.kind, value: x.value, service: x.service, recipient: x.recipient, message: x.message, valid: x.valid_until ? fmtCZ(x.valid_until) : '', tel: db.settings.tel, print: 1 };
+    var w = window.open('poukaz.html#' + encodeURIComponent(JSON.stringify(d)), '_blank');
+    if (!w) toast('Povol vyskakovací okna');
+  }
+
+
   /* ---------- Nastavení ---------- */
   function setView() {
     var s = db.settings;
@@ -832,6 +921,13 @@
       case 'delAppt': if (confirm('Opravdu smazat termín?')) { db.appts = db.appts.filter(function (x) { return x.id !== v; }); save(); closeSheet(); render(); toast('Termín smazán'); } break;
       case 'invFromAppt': a = db.appts.find(function (x) { return x.id === v; }); closeSheet(); invForm(invFromAppts(a.clientId, [a])); break;
       case 'importSms': importSms(); break;
+      case 'invMode': ui.invMode = v; render(); break;
+      case 'vcReload': vc.list = null; vcLoad(); render(); break;
+      case 'vcOpen': vcSheet(v); break;
+      case 'vcSet': vcSet(v.split('|')[0], v.split('|')[1]); break;
+      case 'vcPrint': vcPrint(v); break;
+      case 'vcAdd': vcAdd(); break;
+      case 'vcCreate': vcCreate(); break;
       case 'nOn': nEnable(); break;
       case 'nOff': nDisable(); break;
       case 'nTest': nTest(); break;
@@ -960,11 +1056,11 @@
   if (CLOUD) {
     if (MPDB.loggedIn()) {
       $app.innerHTML = '<div class="login"><p class="muted">Načítám…</p></div>';
-      cloudLoad().then(function () { sessionStorage.setItem(SESSION, '1'); render(); badge(); MPDB.rpc('gcal_pull_now', {}).then(function () { setTimeout(function () { MPDB.select('gcal_busy', 'select=*').then(function (g) { db.gbusy = g || []; if ($sheet.hidden) render(); }).catch(function () {}); }, 6000); }).catch(function () {}); return nInit().then(function () { if (ui.tab === 'set') render(); }); }).catch(function () { sessionStorage.removeItem(SESSION); render(); });
+      cloudLoad().then(function () { sessionStorage.setItem(SESSION, '1'); render(); badge(); vcLoad(); MPDB.rpc('gcal_pull_now', {}).then(function () { setTimeout(function () { MPDB.select('gcal_busy', 'select=*').then(function (g) { db.gbusy = g || []; if ($sheet.hidden) render(); }).catch(function () {}); }, 6000); }).catch(function () {}); return nInit().then(function () { if (ui.tab === 'set') render(); }); }).catch(function () { sessionStorage.removeItem(SESSION); render(); });
     } else { sessionStorage.removeItem(SESSION); render(); }
     // po návratu do aplikace načíst nové rezervace z webu
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible' && last && !syncing && $sheet.hidden && MPDB.loggedIn()) cloudLoad().then(function () { render(); badge(); }).catch(function () {});
+      if (document.visibilityState === 'visible' && last && !syncing && $sheet.hidden && MPDB.loggedIn()) cloudLoad().then(function () { render(); badge(); vcLoad(); }).catch(function () {});
     });
     setInterval(pollNew, 60000);
     if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.type === 'refresh' && MPDB.loggedIn() && !syncing) cloudLoad().then(function () { render(); badge(); }).catch(function () {}); });

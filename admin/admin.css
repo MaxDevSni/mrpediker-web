@@ -217,3 +217,19 @@ input[type=time]::-webkit-date-and-time-value,input[type=date]::-webkit-date-and
 .gev .gn{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gev .gs{font-size:10px;letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--hair);border-radius:4px;padding:2px 5px}
 .cal .dot.g{background:var(--mut)}
+
+/* Poukazy */
+.seg2{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--br);margin-bottom:14px;border-radius:8px;overflow:hidden}
+.seg2 button{min-height:44px;border:0;background:none;color:var(--ink);font:600 13px/1 var(--d);letter-spacing:.12em;text-transform:uppercase}
+.seg2 button[aria-pressed="true"]{background:var(--br);color:#16130F}
+.seg2 .nb{display:inline-block;min-width:18px;padding:2px 5px;margin-left:4px;border-radius:9px;background:#8E2A24;color:#F3EAD8;font:700 11px/14px var(--s);font-style:normal}
+.vcrow{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;width:100%;padding:12px;margin-bottom:6px;background:var(--sf);border:1px solid var(--hair);border-radius:8px;color:var(--ink);text-align:left}
+.vcrow .vcc{font:600 12px/1 var(--s);letter-spacing:.06em;color:var(--br);border:1px solid var(--br);border-radius:4px;padding:5px 6px}
+.vcrow .vcw b{display:block;font:600 15px/1.25 var(--s)}
+.vcrow .vcw small{color:var(--mut);font-size:12px}
+.vcrow .vcs{font:700 11px/1 var(--s);letter-spacing:.08em;text-transform:uppercase;color:#16130F;background:var(--br);border-radius:4px;padding:4px 6px}
+.vcrow .vcs:empty{display:none}
+.vcrow.st-uplatneno,.vcrow.st-zruseno{opacity:.55}
+.vcdl{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:0 0 16px}
+.vcdl dt{color:var(--mut);font-size:13px}.vcdl dd{margin:0;font-size:14px;word-break:break-word}
+.vcdl a{color:var(--br)}

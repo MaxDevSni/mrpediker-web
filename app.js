@@ -313,3 +313,68 @@
     });
   });
 })();
+
+/* ---------- Vánoční dárkový poukaz ---------- */
+(function () {
+  var form = document.getElementById('vc'); if (!form) return;
+  var $ = function (s) { return form.querySelector(s); };
+  var SV = [['Mokrá pedikúra', 690], ['Přístrojová pedikúra', 790], ['Kombinovaná pedikúra', 890], ['SPA pedikúra', 1290], ['Masáž nohou', 290]];
+  var st = { kind: 'value', value: 1000, service: null, delivery: 'email' };
+  var err = $('#vc-err');
+  function kc(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' Kč'; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function press(list, el) { list.forEach(function (x) { x.setAttribute('aria-pressed', String(x === el)); }); }
+  var svBox = $('#vc-services');
+  SV.forEach(function (s) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'opt'; b.setAttribute('aria-pressed', 'false');
+    b.innerHTML = '<span>' + esc(s[0]) + '</span><b>' + kc(s[1]) + '</b>';
+    b.addEventListener('click', function () { st.service = s; press([].slice.call(svBox.children), b); sum(); });
+    svBox.appendChild(b);
+  });
+  [].forEach.call(form.querySelectorAll('.seg-b'), function (b) {
+    b.addEventListener('click', function () {
+      st.kind = b.dataset.kind; press([].slice.call(form.querySelectorAll('.seg-b')), b);
+      $('#vc-values').hidden = st.kind !== 'value'; svBox.hidden = st.kind !== 'service'; err.textContent = ''; sum();
+    });
+  });
+  var chips = [].slice.call(form.querySelectorAll('.chipv[data-v]')), own = $('#vc-own');
+  chips.forEach(function (b) { b.addEventListener('click', function () { st.value = +b.dataset.v; own.value = ''; press(chips, b); sum(); }); });
+  own.addEventListener('input', function () { st.value = +own.value || 0; press(chips, null); sum(); });
+  var dels = [].slice.call(form.querySelectorAll('[data-del]'));
+  dels.forEach(function (b) { b.addEventListener('click', function () { st.delivery = b.dataset.del; press(dels, b); $('#vc-mail-req').textContent = st.delivery === 'email' ? '(pošlu na něj poukaz)' : '(nepovinné)'; sum(); }); });
+  function what() { return st.kind === 'value' ? 'Poukaz na ' + kc(st.value || 0) : st.service ? 'Poukaz na ošetření: ' + st.service[0] + ' (' + kc(st.service[1]) + ')' : 'Vyberte ošetření'; }
+  function sum() { $('#vc-sum').innerHTML = '<span>' + esc(what()) + '</span><small>' + (st.delivery === 'email' ? 'Zaslání e-mailem jako PDF' : 'Osobní vyzvednutí v provozovně') + '</small>'; }
+  sum();
+  function v(id) { return ($(id).value || '').trim(); }
+  form.addEventListener('submit', function (e) {
+    e.preventDefault(); err.textContent = '';
+    if (st.kind === 'value' && (!(st.value >= 300) || st.value > 20000)) return (err.textContent = 'Zvolte hodnotu poukazu (300–20 000 Kč).');
+    if (st.kind === 'service' && !st.service) return (err.textContent = 'Vyberte ošetření.');
+    if (v('#vc-name').length < 3) { $('#vc-name').focus(); return (err.textContent = 'Vyplňte prosím jméno a příjmení.'); }
+    if (v('#vc-tel').replace(/\D/g, '').length < 9) { $('#vc-tel').focus(); return (err.textContent = 'Zadejte prosím platné telefonní číslo.'); }
+    if (st.delivery === 'email' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('#vc-mail'))) { $('#vc-mail').focus(); return (err.textContent = 'Pro zaslání e-mailem vyplňte e-mail.'); }
+    if (!$('#vc-terms').checked) return (err.textContent = 'Potvrďte prosím souhlas s obchodními podmínkami.');
+    var args = { p_kind: st.kind, p_value: st.kind === 'value' ? st.value : st.service[1], p_service: st.kind === 'service' ? st.service[0] : null,
+      p_recipient: v('#vc-to'), p_message: v('#vc-msg'), p_name: v('#vc-name'), p_tel: v('#vc-tel'), p_email: v('#vc-mail'), p_delivery: st.delivery };
+    var btn = $('#vc-send'); btn.disabled = true; btn.textContent = 'Odesílám…';
+    var done = function (code) {
+      [].forEach.call(form.querySelectorAll('.vc-card'), function (c) { c.hidden = c.id !== 'vc-done'; });
+      $('#vc-done-text').innerHTML = (code ? 'Číslo objednávky <b>' + esc(code) + '</b>. ' : '') + esc(what()) + '. Ozvu se vám co nejdřív kvůli platbě' +
+        (st.delivery === 'email' ? ' a po zaplacení vám poukaz pošlu e-mailem na ' + esc(v('#vc-mail')) + '.' : ' a domluvíme, kdy si poukaz vyzvednete.');
+      form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    var fallback = function () {
+      var t = 'Objednávka dárkového poukazu: ' + what() + '. Pro: ' + (args.p_recipient || '-') + '. Věnování: ' + (args.p_message || '-') + '. Předání: ' + (st.delivery === 'email' ? 'e-mailem na ' + args.p_email : 'osobně') + '. ' + args.p_name + ', ' + args.p_tel;
+      location.href = 'sms:+420737307321' + (/iPhone|iPad/.test(navigator.userAgent) ? '&' : '?') + 'body=' + encodeURIComponent(t);
+      done(null);
+    };
+    if (!(window.MPDB && MPDB.enabled)) { btn.disabled = false; btn.textContent = 'Objednat poukaz'; return fallback(); }
+    MPDB.rpc('order_voucher', args, true).then(function (code) { done(code); })
+      .catch(function (x) { var m = (x && x.message) || ''; err.textContent = /Neplatn|Hodnota|Vyberte|e-mail|Příliš/.test(m) ? m : 'Objednávku se nepodařilo odeslat. Zkuste to prosím znovu nebo zavolejte 737 307 321.'; })
+      .then(function () { btn.disabled = false; btn.textContent = 'Objednat poukaz'; });
+  });
+  $('#vc-again').addEventListener('click', function () {
+    [].forEach.call(form.querySelectorAll('.vc-card'), function (c) { c.hidden = c.id === 'vc-done'; });
+    ['#vc-to', '#vc-msg'].forEach(function (id) { $(id).value = ''; }); $('#vc-terms').checked = false; sum();
+  });
+})();
