@@ -75,8 +75,30 @@ window.makePdf = function () {
   var wait = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
   var img = el.querySelector('img');
   var imgReady = img && !img.complete ? new Promise(function (r) { img.onload = img.onerror = r; }) : Promise.resolve();
-  return Promise.all([wait, imgReady]).then(function () {
-    return htmlToImage.toJpeg(el, { pixelRatio: 3, quality: 0.92, backgroundColor: '#16130F', cacheBust: false });
+  /* Safari do html-to-image fotky nevkládá spolehlivě – fotku proto kreslíme do plátna sami:
+     1) celý poukaz bez fotky, 2) fotka, 3) přechod a podpis (průhledná vrstva) navrch. */
+  var ph = el.querySelector('.ph'), PR = 3;
+  return Promise.all([wait, imgReady, img && img.decode ? img.decode().catch(function () {}) : null]).then(function () {
+    img.style.visibility = 'hidden';
+    return htmlToImage.toCanvas(el, { pixelRatio: PR, backgroundColor: '#16130F', cacheBust: false });
+  }).then(function (base) {
+    return htmlToImage.toCanvas(ph, { pixelRatio: PR, cacheBust: false }).then(function (top) { return [base, top]; });
+  }).then(function (L) {
+    img.style.visibility = '';
+    var base = L[0], top = L[1], er = el.getBoundingClientRect(), r = ph.getBoundingClientRect();
+    var c = document.createElement('canvas'); c.width = base.width; c.height = base.height;
+    var x = c.getContext('2d'); x.drawImage(base, 0, 0);
+    var px = (r.left - er.left) * PR, py = (r.top - er.top) * PR, pw0 = r.width * PR, ph0 = r.height * PR;
+    var iw = img.naturalWidth, ih = img.naturalHeight, k = Math.max(pw0 / iw, ph0 / ih), dw = iw * k, dh = ih * k;
+    x.save(); x.beginPath(); x.rect(px, py, pw0, ph0); x.clip();
+    x.fillStyle = '#16130F'; x.fillRect(px, py, pw0, ph0);
+    var hasF = 'filter' in x; if (hasF) x.filter = 'saturate(.85) contrast(1.05) brightness(.92)';
+    x.drawImage(img, px + (pw0 - dw) * 0.52, py + (ph0 - dh) * 0.18, dw, dh);
+    x.filter = 'none';
+    if (!hasF || x.filter === undefined) { x.fillStyle = 'rgba(22,19,15,.08)'; x.fillRect(px, py, pw0, ph0); }
+    x.drawImage(top, px, py, pw0, ph0);
+    x.restore();
+    return c.toDataURL('image/jpeg', 0.92);
   }).then(function (url) {
     return new Promise(function (res) { var im = new Image(); im.onload = function () { res([url, im.naturalWidth, im.naturalHeight]); }; im.src = url; });
   }).then(function (r) {
