@@ -195,3 +195,18 @@ input[type=time]::-webkit-date-and-time-value,input[type=date]::-webkit-date-and
 .pzbtn.on{border-style:solid;border-color:var(--br);color:var(--br)}
 .cal .sh .pz{margin-left:2px;color:var(--br);font-weight:700}
 .splitlbl{grid-column:1/-1;background:var(--bg);border:1px solid var(--br);color:var(--ink);font:600 14px/1.35 var(--s);padding:6px 10px;border-radius:6px;text-align:center;cursor:pointer;min-height:42px}
+
+/* Oznámení */
+.nrow{padding:12px 0;border-top:1px solid var(--hair);gap:12px;align-items:center}
+.daycard{position:relative;margin:0 0 16px;padding:16px 44px 14px 16px;background:linear-gradient(135deg,#2a2219,#1d1814);border:1px solid var(--br);border-radius:12px}
+.daycard .hi{font:600 20px/1.15 var(--d);letter-spacing:.04em;text-transform:uppercase;color:var(--ink);margin-bottom:6px}
+.daycard p{margin:0;font-size:15px;line-height:1.45;color:var(--ink)}
+.daycard b{color:var(--br)}
+.daycard .mot{margin-top:8px;font-style:italic;color:var(--mut)}
+.daycard .close{position:absolute;top:8px;right:8px;width:32px;height:32px;border:0;background:none;color:var(--mut);font-size:22px;cursor:pointer}
+.newbook{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 12px);z-index:60;display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:14px 16px;background:var(--br);color:#16130F;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.45);transform:translateY(-140%);transition:transform .35s ease}
+.newbook.on{transform:none}
+.newbook b{font:700 15px/1.2 var(--d);letter-spacing:.06em;text-transform:uppercase}
+.newbook span{grid-column:1;font-size:14px;line-height:1.35}
+.newbook button{grid-column:2;grid-row:1/3;border:0;background:#16130F;color:var(--br);padding:10px 12px;border-radius:8px;font:600 12px/1 var(--s);letter-spacing:.06em;text-transform:uppercase}
+@media (min-width:700px){.newbook{left:auto;width:420px}}

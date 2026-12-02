@@ -234,7 +234,7 @@
     }
     var day = ui.day, sh = shiftOf(day), list = apptsOn(day);
     var pending = db.appts.filter(function (a) { return a.status === 'ceka'; }).length;
-    return installCard(false) + '<div class="cal-head"><button class="btn icon g" data-act="month" data-v="-1" aria-label="Předchozí měsíc">' + I.l + '</button>' +
+    return installCard(false) + dayCard() + '<div class="cal-head"><button class="btn icon g" data-act="month" data-v="-1" aria-label="Předchozí měsíc">' + I.l + '</button>' +
       '<h2>' + MN[mo] + ' ' + y + '</h2><button class="btn icon g" data-act="month" data-v="1" aria-label="Další měsíc">' + I.r + '</button></div>' +
       '<div class="cal">' + ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'].map(function (x) { return '<span class="dn">' + x + '</span>'; }).join('') + cells + '</div>' +
       '<div class="legend"><span><i style="background:var(--sf)"></i>Pracovní den</span><span><i style="background:#1b1713;border:1px solid var(--hair)"></i>Volno</span><span><i class="dot" style="border-radius:50%;background:var(--br)"></i>Termín</span></div>' +
@@ -612,7 +612,7 @@
   /* ---------- Nastavení ---------- */
   function setView() {
     var s = db.settings;
-    return '<div class="h2">Aplikace</div>' + installCard(true) + '<div class="h2">Údaje na fakturu</div><div class="card"><form id="sf">' +
+    return '<div class="h2">Aplikace</div>' + installCard(true) + notifCard() + '<div class="h2">Údaje na fakturu</div><div class="card"><form id="sf">' +
       '<div class="field"><label for="s-n">Jméno</label><input id="s-n" value="' + esc(s.name) + '"></div>' +
       '<div class="two"><div class="field"><label for="s-i">IČO</label><input id="s-i" inputmode="numeric" value="' + esc(s.ico) + '"></div><div class="field"><label for="s-t">Telefon</label><input id="s-t" value="' + esc(s.tel) + '"></div></div>' +
       '<div class="field"><label for="s-a">Adresa</label><input id="s-a" value="' + esc(s.addr) + '"></div>' +
@@ -633,6 +633,125 @@
       '<p class="small muted">Klientů: ' + db.clients.length + ' · termínů: ' + db.appts.length + ' · faktur: ' + db.invoices.length + '</p></div>' +
       '<div class="actions"><button class="btn g block" data-act="logout">Odhlásit</button><button class="btn danger block" data-act="wipe">Smazat všechna data</button></div>';
   }
+
+
+  /* ---------- Oznámení ---------- */
+  var NK = 'mp_notif', nloc = (function () { try { return JSON.parse(localStorage.getItem(NK)) || {}; } catch (e) { return {}; } })();
+  if (nloc.sound == null) nloc.sound = true;
+  function nsave() { try { localStorage.setItem(NK, JSON.stringify(nloc)); } catch (e) {} }
+  var ntf = { sub: null, row: null, busy: false };
+  var VAPID = (window.MP_CONFIG && MP_CONFIG.vapidPublic) || '';
+  function pushOK() { return CLOUD && !!VAPID && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && window.isSecureContext; }
+  function ub64(str) { str = str.replace(/-/g, '+').replace(/_/g, '/'); while (str.length % 4) str += '='; var b = atob(str), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+  function nreg() { return navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; }); }
+  function pickM(a) { return a[Math.floor(Math.random() * a.length)]; }
+  var M_BOOK = ['Kalendář se plní – jen tak dál!', 'Lidi tě chtějí – to je ta nejlepší reklama.', 'Další krok k měsíčnímu cíli. Paráda!', 'Někdo si vybral právě tebe. Ukaž mu proč.', 'Další spokojené nohy na cestě. 💪'];
+  var M_DAY = ['Každé ošetření je pro někoho lepší den.', 'Dneska z toho uděláme skvělý den!', 'Pohodlné nohy, spokojení lidé – jdeme na to.', 'Ty jsi Mr. Pediker. Ukaž jim to.', 'Malé kroky, velký výsledek. Hodně štěstí!'];
+  function nInit() {
+    if (!pushOK() || !MPDB.loggedIn()) return Promise.resolve();
+    return nreg().then(function (r) { return r.pushManager.getSubscription(); }).then(function (sub) {
+      ntf.sub = sub; if (!sub) { ntf.row = null; return; }
+      return MPDB.select('push_subs', 'select=*&endpoint=eq.' + encodeURIComponent(sub.endpoint)).then(function (rows) {
+        ntf.row = rows[0] || null;
+        if (!ntf.row) return nStore(sub, {});
+      });
+    }).catch(function () {});
+  }
+  function nStore(sub, prefs) {
+    var j = sub.toJSON(), row = Object.assign({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, ua: navigator.userAgent.slice(0, 200) },
+      ntf.row ? { new_booking: ntf.row.new_booking, morning: ntf.row.morning, morning_time: ntf.row.morning_time, morning_off_days: ntf.row.morning_off_days } : {}, prefs);
+    return MPDB.upsert('push_subs', [row], 'endpoint').then(function () { ntf.row = Object.assign({ new_booking: true, morning: true, morning_time: '07:30', morning_off_days: false }, ntf.row || {}, row); });
+  }
+  function nEnable() {
+    if (ntf.busy) return; ntf.busy = true;
+    Notification.requestPermission().then(function (perm) {
+      if (perm !== 'granted') { toast('Oznámení nejsou povolená – povol je v nastavení telefonu'); return; }
+      return nreg().then(function (r) { return r.pushManager.getSubscription().then(function (s0) { return s0 || r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: ub64(VAPID) }); }); })
+        .then(function (sub) { ntf.sub = sub; return nStore(sub, {}); })
+        .then(function () { toast('Oznámení zapnuta 🔔'); });
+    }).catch(function (e) { toast('Oznámení se nepodařilo zapnout'); console.warn(e); })
+      .then(function () { ntf.busy = false; render(); });
+  }
+  function nDisable() {
+    if (!ntf.sub) return;
+    var ep = ntf.sub.endpoint;
+    ntf.sub.unsubscribe().catch(function () {}).then(function () { return MPDB.remove('push_subs', 'endpoint', [ep]); })
+      .then(function () { ntf.sub = null; ntf.row = null; toast('Oznámení na tomto zařízení vypnuta'); render(); }).catch(function () { render(); });
+  }
+  function nPref(k, v) {
+    if (!ntf.sub) return; var o = {}; o[k] = v;
+    nStore(ntf.sub, o).then(function () { toast('Uloženo'); }).catch(function () { toast('Nepodařilo se uložit'); });
+  }
+  function nTest() {
+    MPDB.rpc('push_test', {}).then(function (n) { toast(n ? 'Odesláno – oznámení dorazí za pár vteřin' : 'Žádné zařízení s oznámeními'); })
+      .catch(function () { toast('Zkušební oznámení se nepodařilo odeslat'); });
+  }
+  function chime() {
+    if (!nloc.sound) return;
+    try {
+      var C = window.AudioContext || window.webkitAudioContext, ac = new C(), t = ac.currentTime;
+      [880, 1318.5].forEach(function (f, i) { var o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; o.type = 'sine'; g.gain.setValueAtTime(0.0001, t + i * .16); g.gain.exponentialRampToValueAtTime(0.25, t + i * .16 + .02); g.gain.exponentialRampToValueAtTime(0.0001, t + i * .16 + .5); o.connect(g); g.connect(ac.destination); o.start(t + i * .16); o.stop(t + i * .16 + .55); });
+    } catch (e) {}
+  }
+  function badge() {
+    var n = db.appts.filter(function (a) { return a.status === 'ceka'; }).length;
+    try { if (navigator.setAppBadge) { if (n) navigator.setAppBadge(n); else navigator.clearAppBadge(); } } catch (e) {}
+  }
+  // Nové rezervace z webu, zatímco je admin otevřený
+  function pollNew() {
+    if (!CLOUD || !MPDB.loggedIn() || !last || syncing || document.visibilityState !== 'visible') return;
+    MPDB.select('appointments', 'select=id&source=eq.web&status=eq.ceka').then(function (rows) {
+      var known = {}; db.appts.forEach(function (a) { known[a.id] = 1; });
+      var fresh = rows.filter(function (r) { return !known[r.id]; });
+      if (!fresh.length) return;
+      return cloudLoad().then(function () {
+        var a = db.appts.filter(function (x) { return x.id === fresh[0].id; })[0], c = a && client(a.clientId);
+        if ($sheet.hidden) render();
+        bookingBanner(fresh.length > 1 ? fresh.length + ' nové rezervace! ' + pickM(M_BOOK) : (c ? c.name.split(' ')[0] + ' · ' : '') + (a ? a.service + ' · ' + fmtD(a.date) + ' ' + a.time : '') + ' – ' + pickM(M_BOOK));
+        chime(); badge();
+      });
+    }).catch(function () {});
+  }
+  function bookingBanner(text) {
+    var el = document.createElement('div'); el.className = 'newbook'; el.setAttribute('role', 'status');
+    el.innerHTML = '<b>Nová rezervace! 🎉</b><span>' + esc(text) + '</span><button type="button" data-act="pending">Zobrazit</button>';
+    document.body.appendChild(el); setTimeout(function () { el.classList.add('on'); }, 20);
+    setTimeout(function () { el.classList.remove('on'); setTimeout(function () { el.remove(); }, 400); }, 9000);
+    el.addEventListener('click', function () { el.remove(); });
+  }
+  // Ranní / denní přehled nahoře v kalendáři
+  function dayCard() {
+    var td = iso(today());
+    if (nloc.dayHidden === td) return '';
+    var list = apptsOn(td).filter(function (a) { return a.status === 'ceka' || a.status === 'potvrzeno'; }), sh = shiftOf(td);
+    var h = new Date().getHours(), hi = h < 10 ? 'Dobré ráno' : h < 18 ? 'Dobrý den' : 'Dobrý večer';
+    var sum = list.reduce(function (n, a) { return n + (+a.price || 0); }, 0);
+    var msg = list.length ? 'Dnes tě čeká <b>' + list.length + ' ' + (list.length === 1 ? 'termín' : list.length < 5 ? 'termíny' : 'termínů') + '</b>, první v <b>' + list[0].time + '</b>. Odhad tržby <b>' + kc(sum) + '</b>.'
+      : sh.on ? 'Dnes zatím žádný termín. Ideální chvíle na příspěvek nebo stories na Instagram 📸' : 'Dnes máš volno. Odpočiň si, zasloužíš si to. 🌿';
+    if (!dayCard.m || dayCard.d !== td) { dayCard.m = pickM(M_DAY); dayCard.d = td; }
+    return '<div class="daycard"><button class="close" data-act="hideDay" aria-label="Skrýt">×</button><div class="hi">' + hi + ', Míro! ' + (h < 10 ? '☀️' : '👋') + '</div><p>' + msg + '</p>' + (list.length ? '<p class="mot">' + dayCard.m + '</p>' : '') + '</div>';
+  }
+  function notifCard() {
+    if (!CLOUD) return '';
+    var head = '<div class="h2">Oznámení</div><div class="card">';
+    if (!pushOK()) {
+      return head + '<p class="small muted" style="margin:0">' + (isIOS && !standalone ? 'Na iPhonu fungují oznámení jen z aplikace na ploše. Nejdřív přidej admin na plochu (výše), otevři ho z plochy a pak tady oznámení zapni.' : 'Tento prohlížeč oznámení nepodporuje. Zkus Chrome, Safari na iPhonu (z plochy) nebo Edge.') + '</p>' + soundRow() + '</div>';
+    }
+    if (!ntf.sub) {
+      return head + '<p style="margin:0 0 6px"><b>Ať ti nic neuteče</b></p><p class="small muted" style="margin:0 0 12px">Telefon tě upozorní na každou novou rezervaci z webu a každé ráno ti pošle přehled dne – i když máš aplikaci zavřenou.' + (isIOS ? ' Na iPhonu jen z aplikace na ploše.' : '') + '</p>' +
+        '<button class="btn p block" data-act="nOn">🔔 Zapnout oznámení na tomto zařízení</button>' + soundRow() + '</div>';
+    }
+    var r = ntf.row || { new_booking: true, morning: true, morning_time: '07:30', morning_off_days: false };
+    function sw(id, k, on, t, d) { return '<div class="row nrow"><div class="grow"><b>' + t + '</b><div class="small muted">' + d + '</div></div><label class="switch"><input type="checkbox" id="' + id + '" data-npref="' + k + '"' + (on ? ' checked' : '') + '><span></span></label></div>'; }
+    return head + '<p class="small" style="margin:0 0 4px;color:var(--br)">● Zapnuto na tomto zařízení</p>' +
+      sw('n-b', 'new_booking', r.new_booking, 'Nová rezervace z webu', 'Hned jak si někdo zarezervuje termín') +
+      sw('n-m', 'morning', r.morning, 'Ranní přehled', 'Kolik termínů tě dnes čeká, první čas a odhad tržby') +
+      '<div class="two" style="margin-top:6px"><div class="field"><label for="n-t">Čas ranního přehledu</label><input id="n-t" type="time" step="900" data-npref="morning_time" value="' + String(r.morning_time || '07:30').slice(0, 5) + '"></div><div></div></div>' +
+      sw('n-o', 'morning_off_days', r.morning_off_days, 'Přehled i ve dny volna', 'Jinak ti ve volný den bez termínů nic nepřijde') +
+      soundRow() +
+      '<div class="actions two"><button class="btn block" data-act="nTest">Poslat zkušební</button><button class="btn g block" data-act="nOff">Vypnout tady</button></div></div>';
+  }
+  function soundRow() { return '<div class="row nrow"><div class="grow"><b>Zvuk v aplikaci</b><div class="small muted">Cinknutí, když přijde rezervace a máš admin otevřený</div></div><label class="switch"><input type="checkbox" id="n-s"' + (nloc.sound ? ' checked' : '') + '><span></span></label></div>'; }
 
   /* ---------- Přidat na plochu ---------- */
   var installEvt = null;
@@ -673,7 +792,7 @@
       case 'month': ui.month = new Date(ui.month.getFullYear(), ui.month.getMonth() + +v, 1); render(); break;
       case 'day': ui.day = v; var d = parse(v); if (d.getMonth() !== ui.month.getMonth()) ui.month = new Date(d.getFullYear(), d.getMonth(), 1); render(); break;
       case 'today': ui.day = iso(today()); ui.month = new Date(today().getFullYear(), today().getMonth(), 1); render(); break;
-      case 'pending': a = db.appts.filter(function (x) { return x.status === 'ceka'; }).sort(function (x, y) { return (x.date + x.time).localeCompare(y.date + y.time); })[0]; if (a) { ui.day = a.date; ui.month = new Date(parse(a.date).getFullYear(), parse(a.date).getMonth(), 1); render(); } break;
+      case 'pending': a = db.appts.filter(function (x) { return x.status === 'ceka'; }).sort(function (x, y) { return (x.date + x.time).localeCompare(y.date + y.time); })[0]; if (a) { ui.tab = 'cal'; ui.day = a.date; ui.month = new Date(parse(a.date).getFullYear(), parse(a.date).getMonth(), 1); render(); } break;
       case 'newAppt': apptForm({ id: uid(), date: ui.day, time: suggestTime(ui.day), status: 'potvrzeno', dur: (db.settings.services[0] || {}).dur || 80 }, true); break;
       case 'newApptFor': apptForm({ id: uid(), clientId: v, date: iso(addDays(today(), 1)), time: suggestTime(iso(addDays(today(), 1))), status: 'potvrzeno', dur: 60 }, true); break;
       case 'appt': a = db.appts.find(function (x) { return x.id === v; }); if (a) apptForm(a, false); break;
@@ -681,6 +800,10 @@
       case 'delAppt': if (confirm('Opravdu smazat termín?')) { db.appts = db.appts.filter(function (x) { return x.id !== v; }); save(); closeSheet(); render(); toast('Termín smazán'); } break;
       case 'invFromAppt': a = db.appts.find(function (x) { return x.id === v; }); closeSheet(); invForm(invFromAppts(a.clientId, [a])); break;
       case 'importSms': importSms(); break;
+      case 'nOn': nEnable(); break;
+      case 'nOff': nDisable(); break;
+      case 'nTest': nTest(); break;
+      case 'hideDay': nloc.dayHidden = iso(today()); nsave(); render(); break;
       case 'retrySync': cloudSync(); break;
       case 'install': if (installEvt) { installEvt.prompt(); installEvt.userChoice.then(function () { installEvt = null; render(); }); } else installHelp(); break;
       case 'hideInstall': localStorage.setItem('mp_install_hide', '1'); render(); break;
@@ -756,6 +879,8 @@
       if (el.dataset.var != null) { var y = mo.items[+el.dataset.var]; if (y) y[el.dataset.f] = el.dataset.f === 'amount' ? (+el.value || 0) : el.value; }
       save(); var sc = window.scrollY; render(); window.scrollTo(0, sc); return;
     }
+    if (el.id === 'n-s') { nloc.sound = el.checked; nsave(); if (el.checked) chime(); return; }
+    if (el.dataset && el.dataset.npref) { nPref(el.dataset.npref, el.type === 'checkbox' ? el.checked : el.value); return; }
     if (el.dataset && el.dataset.split) {
       var px = el.dataset.split;
       document.getElementById(px + '-one').hidden = el.checked; document.getElementById(px + '-two').hidden = !el.checked; return;
@@ -801,12 +926,14 @@
   if (CLOUD) {
     if (MPDB.loggedIn()) {
       $app.innerHTML = '<div class="login"><p class="muted">Načítám…</p></div>';
-      cloudLoad().then(function () { sessionStorage.setItem(SESSION, '1'); render(); }).catch(function () { sessionStorage.removeItem(SESSION); render(); });
+      cloudLoad().then(function () { sessionStorage.setItem(SESSION, '1'); render(); badge(); return nInit().then(function () { if (ui.tab === 'set') render(); }); }).catch(function () { sessionStorage.removeItem(SESSION); render(); });
     } else { sessionStorage.removeItem(SESSION); render(); }
     // po návratu do aplikace načíst nové rezervace z webu
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible' && last && !syncing && $sheet.hidden && MPDB.loggedIn()) cloudLoad().then(render).catch(function () {});
+      if (document.visibilityState === 'visible' && last && !syncing && $sheet.hidden && MPDB.loggedIn()) cloudLoad().then(function () { render(); badge(); }).catch(function () {});
     });
+    setInterval(pollNew, 60000);
+    if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.type === 'refresh' && MPDB.loggedIn() && !syncing) cloudLoad().then(function () { render(); badge(); }).catch(function () {}); });
   } else {
     (db.settings.pwHash ? Promise.resolve() : sha('admin').then(function (h) { db.settings.pwHash = h; save(); })).then(render);
   }

@@ -22,3 +22,10 @@ Výchozí přihlášení `admin` / `admin` – změnit v Nastavení. Data jsou u
 2. Authentication → Users → Add user (účet pro Míru), vypnout registraci nových uživatelů.
 3. Do `config.js` doplnit Project URL a anon/publishable klíč.
 Pak se admin přihlašuje e-mailem, data jsou společná pro všechna zařízení a online rezervace nabízí jen volné časy podle směn. Bez vyplněného `config.js` vše funguje v původním režimu.
+
+## Oznámení do adminu (Web Push)
+- `supabase/functions/notify/index.ts` – Edge Function „notify“ (bez ověření JWT; chrání ji hlavička `x-notify-secret`).
+  Secrets: `NOTIFY_SECRET`, `VAPID_JWK` (soukromý klíč), `VAPID_SUBJECT`.
+- `supabase/oznameni.sql` – tabulka zařízení `push_subs`, trigger na novou rezervaci z webu, ranní přehled přes `pg_cron` (každých 10 min).
+  Adresa funkce a tajný klíč jsou v tabulce `private.cfg` (nejsou v repozitáři).
+- Veřejný klíč VAPID je v `config.js` (`vapidPublic`).
