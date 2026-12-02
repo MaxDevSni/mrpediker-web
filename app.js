@@ -136,7 +136,7 @@
   TIMES.forEach(function (t) {
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'time'; b.textContent = t; b.setAttribute('aria-pressed', 'false');
-    b.addEventListener('click', function () { state.time = t; press([].slice.call(timeBox.children), b); err.textContent = ''; });
+    b.addEventListener('click', function () { state.time = t; press([].slice.call(timeBox.children), b); err.textContent = ''; setTimeout(function () { if (state.step === 2 && state.time === t && !validate(2)) go(3); }, 220); });
     timeBox.appendChild(b);
   });
 
@@ -174,7 +174,7 @@
     list.forEach(function (t) {
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'time'; b.textContent = t; b.setAttribute('aria-pressed', state.time === t ? 'true' : 'false');
-      b.addEventListener('click', function () { state.time = t; press([].slice.call(timeBox.children), b); err.textContent = ''; });
+      b.addEventListener('click', function () { state.time = t; press([].slice.call(timeBox.children), b); err.textContent = ''; setTimeout(function () { if (state.step === 2 && state.time === t && !validate(2)) go(3); }, 220); });
       timeBox.appendChild(b);
     });
     if (state.time && list.indexOf(state.time) === -1) state.time = null;
