@@ -263,7 +263,7 @@ footer .copy{color:#cfc6b6}
 @media (min-width:1000px){.brand-grid{grid-template-columns:1fr 1fr}}
 
 /* Vánoční poukaz */
-.xmas{position:relative;background:radial-gradient(120% 70% at 50% 0,#3a1714 0,var(--ground) 60%);overflow:hidden}
+.xmas{position:relative;background:radial-gradient(120% 70% at 50% 0,#26201a 0,var(--ground) 60%);overflow:hidden}
 .xmas::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;background-image:radial-gradient(1.4px 1.4px at 12% 18%,#f3ead8 50%,transparent 51%),radial-gradient(1px 1px at 72% 12%,#f3ead8 50%,transparent 51%),radial-gradient(1.6px 1.6px at 88% 34%,#f3ead8 50%,transparent 51%),radial-gradient(1px 1px at 30% 40%,#f3ead8 50%,transparent 51%),radial-gradient(1.2px 1.2px at 52% 8%,#c99a4a 50%,transparent 51%),radial-gradient(1px 1px at 6% 62%,#c99a4a 50%,transparent 51%),radial-gradient(1.3px 1.3px at 94% 70%,#f3ead8 50%,transparent 51%)}
 .xmas .wrap{position:relative}
 .xmas-head{text-align:center;max-width:680px;margin:0 auto 30px}
